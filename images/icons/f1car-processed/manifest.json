@@ -1,0 +1,47 @@
+{
+  "source": "../f1car.png",
+  "size": {
+    "width": 1254,
+    "height": 1254
+  },
+  "orientation": "front_at_top",
+  "outline": "f1car-outline.png",
+  "components": {
+    "tyre_front_left": {
+      "file": "masks/tyre_front_left.png",
+      "kind": "tyre"
+    },
+    "tyre_front_right": {
+      "file": "masks/tyre_front_right.png",
+      "kind": "tyre"
+    },
+    "tyre_rear_left": {
+      "file": "masks/tyre_rear_left.png",
+      "kind": "tyre"
+    },
+    "tyre_rear_right": {
+      "file": "masks/tyre_rear_right.png",
+      "kind": "tyre"
+    },
+    "wing_front_left": {
+      "file": "masks/wing_front_left.png",
+      "kind": "damage"
+    },
+    "wing_front_right": {
+      "file": "masks/wing_front_right.png",
+      "kind": "damage"
+    },
+    "wing_rear": {
+      "file": "masks/wing_rear.png",
+      "kind": "damage"
+    },
+    "floor_left": {
+      "file": "masks/floor_left.png",
+      "kind": "damage"
+    },
+    "floor_right": {
+      "file": "masks/floor_right.png",
+      "kind": "damage"
+    }
+  }
+}

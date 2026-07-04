@@ -1,0 +1,59 @@
+{
+  "source": "../touring-car-source.png",
+  "size": {
+    "width": 1024,
+    "height": 1536
+  },
+  "orientation": "front_at_top",
+  "outline": "touring-car-outline.png",
+  "components": {
+    "tyre_front_left": {
+      "file": "masks/tyre_front_left.png",
+      "kind": "tyre"
+    },
+    "tyre_front_right": {
+      "file": "masks/tyre_front_right.png",
+      "kind": "tyre"
+    },
+    "tyre_rear_left": {
+      "file": "masks/tyre_rear_left.png",
+      "kind": "tyre"
+    },
+    "tyre_rear_right": {
+      "file": "masks/tyre_rear_right.png",
+      "kind": "tyre"
+    },
+    "body_0": {
+      "file": "masks/body_0.png",
+      "kind": "damage"
+    },
+    "body_1": {
+      "file": "masks/body_1.png",
+      "kind": "damage"
+    },
+    "body_2": {
+      "file": "masks/body_2.png",
+      "kind": "damage"
+    },
+    "body_3": {
+      "file": "masks/body_3.png",
+      "kind": "damage"
+    },
+    "body_4": {
+      "file": "masks/body_4.png",
+      "kind": "damage"
+    },
+    "body_5": {
+      "file": "masks/body_5.png",
+      "kind": "damage"
+    },
+    "body_6": {
+      "file": "masks/body_6.png",
+      "kind": "damage"
+    },
+    "body_7": {
+      "file": "masks/body_7.png",
+      "kind": "damage"
+    }
+  }
+}

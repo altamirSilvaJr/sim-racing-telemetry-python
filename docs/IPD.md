@@ -385,6 +385,31 @@ Preparar MVP para distribuição.
 
 ---
 
+# Milestone 14 - Integracao Final
+
+## Objetivo
+
+Conectar e validar o fluxo completo do MVP.
+
+## Funcionalidades
+
+- Inicializacao integrada da interface, preview, overlay e listener UDP.
+- Transicao automatica entre preview e telemetria real.
+- Reconfiguracao do listener ao salvar host e porta.
+- Recuperacao automatica apos timeout de telemetria.
+- Diagnosticos e logs integrados.
+- Documentacao de instalacao, execucao e configuracao do F1 25.
+
+## Criterio de Pronto
+
+- A aplicacao inicia com `python main.py`.
+- Os tres widgets funcionam com preview e telemetria UDP.
+- O overlay utiliza o layout persistido.
+- Alteracoes de host e porta sao aplicadas sem reiniciar a aplicacao.
+- Testes automatizados passam.
+
+---
+
 # Backlog Técnico Pós-MVP
 
 ## Prioridade Alta
