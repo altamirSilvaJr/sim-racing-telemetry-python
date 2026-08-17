@@ -13,6 +13,7 @@ from PySide6.QtGui import (
     QFontMetrics,
     QImage,
     QPainter,
+    QPen,
     QPixmap,
 )
 from PySide6.QtSvg import QSvgRenderer
@@ -52,6 +53,14 @@ DEFAULT_WIDTH = 590.0
 DEFAULT_HEIGHT = 360.0
 DEFAULT_TABLE_FONT_SIZE = 17
 TABLE_BOTTOM_PADDING = 5.0
+PANEL_RADIUS = 7.0
+HEADER_BACKGROUND = "#05070a"
+COLUMN_BACKGROUND = "#20252c"
+ROW_EVEN_BACKGROUND = "#10151c"
+ROW_ODD_BACKGROUND = "#151b23"
+PLAYER_ROW_BACKGROUND = "#145c70"
+ROW_SEPARATOR_COLOR = "#303844"
+MUTED_TEXT_COLOR = "#a8b3c2"
 STANDINGS_COLUMNS = (
     "position",
     "driver",
@@ -205,10 +214,10 @@ class StandingsWidget(BaseWidget):
 
         scale = self._ui_scale()
         margin = 10.0 * scale
-        header_height = 36.0 * scale
-        columns_height = 26.0 * scale
+        header_height = 34.0 * scale
+        columns_height = 22.0 * scale
         entries = self._visible_entries()
-        table_top = margin + header_height + 4.0 * scale
+        table_top = margin + header_height + 5.0 * scale
         row_height = self._row_height()
         row_top = table_top + columns_height
         content_height = min(
@@ -249,11 +258,20 @@ class StandingsWidget(BaseWidget):
             round(255 * self._customization["background_opacity"] / 100)
         )
         bounds = QRectF(0, 0, self.width(), max(1.0, height))
-        painter.fillRect(bounds, background)
+        radius = PANEL_RADIUS * self._ui_scale()
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(background)
+        painter.drawRoundedRect(bounds, radius, radius)
         if self._customization["show_border"]:
             painter.setBrush(Qt.BrushStyle.NoBrush)
-            painter.setPen(QColor("#30363d"))
-            painter.drawRect(bounds.adjusted(0.5, 0.5, -0.5, -0.5))
+            border = QColor("#3a414b")
+            border.setAlpha(190)
+            painter.setPen(border)
+            painter.drawRoundedRect(
+                bounds.adjusted(0.5, 0.5, -0.5, -0.5),
+                radius,
+                radius,
+            )
 
     def _row_height(
         self,
@@ -274,9 +292,9 @@ class StandingsWidget(BaseWidget):
         scale: float,
     ) -> float:
         margin = 10.0 * scale
-        header_height = 36.0 * scale
-        columns_height = 26.0 * scale
-        table_top = margin + header_height + 4.0 * scale
+        header_height = 34.0 * scale
+        columns_height = 22.0 * scale
+        table_top = margin + header_height + 5.0 * scale
         return (
             table_top
             + columns_height
@@ -324,21 +342,28 @@ class StandingsWidget(BaseWidget):
 
     def _draw_header(self, painter: QPainter, rect: QRectF) -> None:
         text_color = QColor(self._customization["text_color"])
+        radius = PANEL_RADIUS * self._ui_scale()
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QColor(HEADER_BACKGROUND))
+        painter.drawRoundedRect(rect, radius, radius)
+
         font = QFont(self.font())
         font.setBold(True)
-        font.setPixelSize(max(12, round(rect.height() * 0.42)))
+        font.setPixelSize(max(12, round(rect.height() * 0.45)))
         painter.setFont(font)
         painter.setPen(text_color)
 
         title = self._header_title()
         category_width = painter.fontMetrics().horizontalAdvance(title)
         painter.drawText(
-            rect,
+            rect.adjusted(10 * self._ui_scale(), 0, 0, 0),
             Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
             title,
         )
-        separator_x = rect.left() + category_width + 12
-        painter.setPen(QColor("#3a414b"))
+        separator_x = rect.left() + category_width + 22 * self._ui_scale()
+        separator = QColor("#3a414b")
+        separator.setAlpha(180)
+        painter.setPen(separator)
         painter.drawLine(
             round(separator_x),
             round(rect.top() + 6),
@@ -348,7 +373,7 @@ class StandingsWidget(BaseWidget):
 
         icon_size = min(19.0, rect.height() * 0.55)
         icon_rect = QRectF(
-            separator_x + 10,
+            separator_x + 10 * self._ui_scale(),
             rect.center().y() - icon_size / 2,
             icon_size,
             icon_size,
@@ -358,7 +383,7 @@ class StandingsWidget(BaseWidget):
         painter.setPen(text_color)
         painter.drawText(
             QRectF(
-                icon_rect.right() + 6,
+                icon_rect.right() + 6 * self._ui_scale(),
                 rect.top(),
                 45,
                 rect.height(),
@@ -369,7 +394,7 @@ class StandingsWidget(BaseWidget):
 
         session_text = self._session_progress_text()
         painter.drawText(
-            rect,
+            rect.adjusted(0, 0, -10 * self._ui_scale(), 0),
             Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter,
             session_text,
         )
@@ -652,12 +677,17 @@ class StandingsWidget(BaseWidget):
         rect: QRectF,
         columns: list[tuple[str, float, float]],
     ) -> None:
-        painter.fillRect(rect, QColor(37, 42, 49, 210))
+        radius = max(3.0, 4.0 * self._ui_scale())
+        header_background = QColor(COLUMN_BACKGROUND)
+        header_background.setAlpha(210)
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(header_background)
+        painter.drawRoundedRect(rect, radius, radius)
         font = QFont(self.font())
         font.setPixelSize(max(8, round(11 * self._ui_scale())))
         font.setBold(True)
         painter.setFont(font)
-        painter.setPen(QColor(self._customization["text_color"]))
+        painter.setPen(QColor(MUTED_TEXT_COLOR))
         labels = {
             "position": "POS",
             "driver": "DRIVER",
@@ -673,9 +703,14 @@ class StandingsWidget(BaseWidget):
             "penalty": "PEN",
         }
         for name, offset, width in columns:
+            alignment = (
+                Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter
+                if name in ("position", "driver", "tyre", "team")
+                else Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter
+            )
             painter.drawText(
                 QRectF(rect.left() + offset + 5, rect.top(), width - 10, rect.height()),
-                Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
+                alignment,
                 labels[name],
             )
 
@@ -688,21 +723,43 @@ class StandingsWidget(BaseWidget):
         row_index: int,
     ) -> None:
         vertical_padding = max(2.0, 3.0 * self._ui_scale())
-        content_rect = rect.adjusted(0, vertical_padding, 0, -vertical_padding)
-        background = QColor(27, 32, 39, 225 if row_index % 2 == 0 else 195)
+        row_gap = max(1.0, 2.0 * self._ui_scale())
+        row_rect = rect.adjusted(0, row_gap / 2, 0, -row_gap / 2)
+        content_rect = row_rect.adjusted(0, vertical_padding, 0, -vertical_padding)
+        background = QColor(
+            ROW_EVEN_BACKGROUND if row_index % 2 == 0 else ROW_ODD_BACKGROUND
+        )
+        background.setAlpha(232 if row_index % 2 == 0 else 218)
         if entry.is_player:
-            background = QColor(25, 88, 110, 220)
-        painter.fillRect(rect, background)
-        painter.setPen(QColor(62, 69, 79, 180))
-        painter.drawLine(rect.bottomLeft(), rect.bottomRight())
+            background = QColor(PLAYER_ROW_BACKGROUND)
+            background.setAlpha(230)
+        row_radius = max(2.0, 4.0 * self._ui_scale())
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(background)
+        painter.drawRoundedRect(row_rect, row_radius, row_radius)
+        if entry.is_player:
+            accent_width = max(3.0, 4.0 * self._ui_scale())
+            painter.fillRect(
+                QRectF(
+                    row_rect.left(),
+                    row_rect.top(),
+                    accent_width,
+                    row_rect.height(),
+                ),
+                QColor(self._customization["personal_best_color"]),
+            )
+        separator = QColor(ROW_SEPARATOR_COLOR)
+        separator.setAlpha(130)
+        painter.setPen(separator)
+        painter.drawLine(row_rect.bottomLeft(), row_rect.bottomRight())
 
         text_color = QColor(self._customization["text_color"])
         for name, offset, width in columns:
             row_cell = QRectF(
-                rect.left() + offset,
-                rect.top(),
+                row_rect.left() + offset,
+                row_rect.top(),
                 width,
-                rect.height(),
+                row_rect.height(),
             )
             cell = QRectF(
                 content_rect.left() + offset,
@@ -841,8 +898,15 @@ class StandingsWidget(BaseWidget):
             diameter,
             diameter,
         )
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(color)
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.setPen(
+            QPen(
+                color,
+                max(2.0, diameter * 0.12),
+                Qt.PenStyle.SolidLine,
+                Qt.PenCapStyle.RoundCap,
+            )
+        )
         painter.drawEllipse(circle)
         font = self._column_font("tyre", bold=True)
         font.setPixelSize(
@@ -854,11 +918,7 @@ class StandingsWidget(BaseWidget):
         painter.setFont(
             _fit_font_to_width(font, compound or "-", diameter * 0.72)
         )
-        painter.setPen(
-            QColor("#111318")
-            if compound in ("H", "M")
-            else QColor("#ffffff")
-        )
+        painter.setPen(color)
         painter.drawText(
             circle,
             Qt.AlignmentFlag.AlignCenter,

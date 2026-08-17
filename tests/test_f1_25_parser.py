@@ -42,6 +42,7 @@ def build_car_telemetry(
     speed: int = 0,
     gear: int = 0,
     rpm: int = 0,
+    drs: int = 0,
     rev_lights_percent: int = 0,
     tyre_temperatures: tuple[int, int, int, int] = (0, 0, 0, 0),
     tyre_surface_temperatures: tuple[int, int, int, int] = (0, 0, 0, 0),
@@ -56,6 +57,7 @@ def build_car_telemetry(
     struct.pack_into("<f", packet, offset + 10, brake)
     struct.pack_into("<b", packet, offset + 15, gear)
     struct.pack_into("<H", packet, offset + 16, rpm)
+    packet[offset + 18] = drs
     packet[offset + 19] = rev_lights_percent
     surface_front_left, surface_front_right, surface_rear_left, surface_rear_right = (
         tyre_surface_temperatures
@@ -119,6 +121,7 @@ def build_car_status(
     remaining_laps: float,
     *,
     visual_tyre_compound: int = 0,
+    drs_allowed: int = 0,
     vehicle_fia_flag: int = 0,
     ers_store_energy: float = 0.0,
     ers_deploy_mode: int = 0,
@@ -129,6 +132,7 @@ def build_car_status(
     packet[:HEADER_SIZE] = build_header(7)
     offset = HEADER_SIZE + PLAYER_INDEX * 55
     struct.pack_into("<fff", packet, offset + 5, fuel, 35.0, remaining_laps)
+    packet[offset + 22] = drs_allowed
     packet[offset + 26] = visual_tyre_compound
     struct.pack_into("<b", packet, offset + 28, vehicle_fia_flag)
     struct.pack_into("<f", packet, offset + 37, ers_store_energy)
@@ -244,16 +248,47 @@ def build_session(
     duration: int,
     *,
     session_type: int = 10,
+    track_id: int = 11,
     game_paused: bool = False,
+    weather: int = 3,
+    air_temp: int = 21,
+    track_temp: int = 31,
 ) -> bytes:
     packet = bytearray(753)
     packet[:HEADER_SIZE] = build_header(1)
+    packet[HEADER_SIZE] = weather
+    struct.pack_into("<b", packet, HEADER_SIZE + 1, track_temp)
+    struct.pack_into("<b", packet, HEADER_SIZE + 2, air_temp)
     packet[HEADER_SIZE + 3] = total_laps
     struct.pack_into("<H", packet, HEADER_SIZE + 4, 5_000)
     packet[HEADER_SIZE + 6] = session_type
+    struct.pack_into("<b", packet, HEADER_SIZE + 7, track_id)
     struct.pack_into("<H", packet, HEADER_SIZE + 9, time_left)
     struct.pack_into("<H", packet, HEADER_SIZE + 11, duration)
     packet[HEADER_SIZE + 14] = int(game_paused)
+    packet[HEADER_SIZE + 126] = 2
+    packet[HEADER_SIZE + 127 : HEADER_SIZE + 135] = bytes(
+        (session_type, 10, 2, 29, 1, 20, 1, 25)
+    )
+    packet[HEADER_SIZE + 135 : HEADER_SIZE + 143] = bytes(
+        (session_type, 20, 4, 26, 1, 19, 1, 70)
+    )
+    return bytes(packet)
+
+
+def build_motion() -> bytes:
+    packet = bytearray(HEADER_SIZE + 22 * 60)
+    packet[:HEADER_SIZE] = build_header(0)
+    for index, (x, z) in enumerate(
+        (
+            (100.0, 200.0),
+            (140.0, 240.0),
+            (180.0, 280.0),
+            (220.0, 320.0),
+        )
+    ):
+        offset = HEADER_SIZE + index * 60
+        struct.pack_into("<fff", packet, offset, x, 0.0, z)
     return bytes(packet)
 
 
@@ -348,6 +383,19 @@ class F1PacketParserTest(unittest.TestCase):
             ),
             (82, 94, 105, 116),
         )
+
+    def test_drs_state_uses_car_telemetry_and_status(self) -> None:
+        parser = F1PacketParser()
+
+        unavailable = parser.parse(build_car_status(30.0, 5.0, drs_allowed=0))
+        available = parser.parse(build_car_status(30.0, 5.0, drs_allowed=1))
+        active = parser.parse(build_car_telemetry(0.7, 0.0, drs=1))
+        inactive = parser.parse(build_car_telemetry(0.7, 0.0, drs=0))
+
+        self.assertEqual(unavailable.drs.state, "unavailable")
+        self.assertEqual(available.drs.state, "available")
+        self.assertEqual(active.drs.state, "active")
+        self.assertEqual(inactive.drs.state, "available")
 
         parser.parse(build_car_status(30.0, -1.0))
         parser.parse(build_lap_data(1, 20_000))
@@ -517,6 +565,27 @@ class F1PacketParserTest(unittest.TestCase):
         )
         self.assertFalse(menu.session_active)
 
+    def test_builds_weather_from_session_packet(self) -> None:
+        parser = F1PacketParser()
+
+        telemetry = parser.parse(
+            build_session(
+                57,
+                2_700,
+                5_400,
+                weather=4,
+                air_temp=20,
+                track_temp=32,
+            )
+        )
+
+        self.assertEqual(telemetry.weather.condition, "heavy_rain")
+        self.assertEqual(telemetry.weather.air_temp_c, 20.0)
+        self.assertEqual(telemetry.weather.track_temp_c, 32.0)
+        self.assertEqual(telemetry.weather.rain_intensity_percent, 75.0)
+        self.assertEqual(len(telemetry.weather.forecast), 2)
+        self.assertEqual(telemetry.weather.forecast[1].rain_chance_percent, 70.0)
+
     def test_session_type_change_resets_accumulated_state(self) -> None:
         parser = F1PacketParser()
         qualifying = parser.parse(
@@ -670,6 +739,25 @@ class F1PacketParserTest(unittest.TestCase):
         self.assertTrue(standings.entries[0].has_session_fastest_lap)
         self.assertEqual(standings.entries[2].team_name, "Formula 1")
 
+    def test_non_race_standings_are_sorted_by_best_lap(self) -> None:
+        parser = F1PacketParser()
+        parser.parse(build_session(0, 1_200, 1_800, session_type=1))
+        parser.parse(build_participants())
+        parser.parse(build_standings_lap_data())
+        parser.parse(build_car_session_history(0, (92_000,)))
+        parser.parse(build_car_session_history(PLAYER_INDEX, (90_000,)))
+        telemetry = parser.parse(build_car_session_history(2, (94_000,)))
+
+        self.assertEqual(telemetry.standings.session_name, "PRACTICE")
+        self.assertEqual(
+            [entry.driver_name for entry in telemetry.standings.entries],
+            ["Player", "Leader", "Third"],
+        )
+        self.assertEqual(
+            [entry.position for entry in telemetry.standings.entries],
+            [1, 2, 3],
+        )
+
     def test_compares_last_three_player_laps_by_lap_number(self) -> None:
         parser = F1PacketParser()
         parser.parse(build_participants())
@@ -687,8 +775,11 @@ class F1PacketParserTest(unittest.TestCase):
             )
         )
 
-        leader = telemetry.standings.entries[0]
-        player = telemetry.standings.entries[1]
+        by_name = {
+            entry.driver_name: entry for entry in telemetry.standings.entries
+        }
+        leader = by_name["Leader"]
+        player = by_name["Player"]
         self.assertEqual(
             tuple(round(delta, 3) for delta in leader.lap_deltas_to_player),
             (0.4, -0.15, 0.2),
@@ -760,6 +851,26 @@ class F1PacketParserTest(unittest.TestCase):
         self.assertTrue(by_position[8].is_player)
         self.assertAlmostEqual(by_position[3].time_to_player, 2.4)
         self.assertAlmostEqual(by_position[15].time_to_player, -2.4)
+
+    def test_builds_track_map_from_lap_data_and_motion_packets(self) -> None:
+        parser = F1PacketParser()
+        parser.parse(build_session(57, 2_700, 5_400, track_id=11))
+        parser.parse(build_participants())
+        parser.parse(build_motion())
+        telemetry = parser.parse(build_relative_lap_data())
+
+        track_map = telemetry.track_map
+
+        self.assertEqual(track_map.game, "f1_25")
+        self.assertEqual(track_map.track_name, "Monza")
+        self.assertEqual(track_map.session_id, 1234)
+        self.assertEqual(track_map.track_length, 5_000.0)
+        self.assertEqual(len(track_map.vehicles), 4)
+        player = next(vehicle for vehicle in track_map.vehicles if vehicle.is_player)
+        self.assertEqual(player.driver_name, "Player")
+        self.assertEqual(player.lap_distance, 100.0)
+        self.assertEqual(player.world_x, 140.0)
+        self.assertEqual(player.world_y, 240.0)
 
     def test_publishes_restricted_fuel_diagnostic_and_recovery(self) -> None:
         event_bus = EventBus()

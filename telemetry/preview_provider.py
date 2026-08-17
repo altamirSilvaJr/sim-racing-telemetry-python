@@ -11,13 +11,18 @@ from PySide6.QtCore import QObject, QTimer, Qt
 from events import EventBus
 from telemetry.models import (
     CarConditionData,
+    DrsData,
     RaceFlagData,
     RelativeEntry,
     RelativesData,
     StandingEntry,
     StandingsData,
     TelemetryData,
+    TrackMapData,
+    TrackMapVehicle,
     TyreCondition,
+    WeatherData,
+    WeatherForecastSample,
 )
 
 
@@ -84,20 +89,25 @@ class PreviewProvider(QObject):
         current_lap_time = ideal_lap_time + delta_to_ideal
         best_lap_time = ideal_lap_time + self._random.uniform(0.1, 0.8)
         previous_lap_time = best_lap_time + self._random.uniform(-0.4, 1.2)
-        rpm_progress = (math.sin(time.monotonic() * 1.4) + 1.0) / 2.0
+        now = time.monotonic()
+        throttle, brake = self._pedal_preview_values(now)
+        rpm_progress = (math.sin(now * 1.4) + 1.0) / 2.0
+        drs_phase = int(now / 2.0) % 3
         engine_rpm = round(3500 + rpm_progress * 9500)
         speed_kph = round(75 + rpm_progress * 245)
         gear = min(8, max(1, round(1 + rpm_progress * 7)))
         standings = self._generate_standings()
         relatives = self._generate_relatives()
+        track_map = self._generate_track_map()
+        weather = self._generate_weather()
 
         return TelemetryData(
             timestamp=time.time(),
-            throttle=self._random.uniform(0.0, 1.0),
-            brake=self._random.uniform(0.0, 1.0),
-            steering=math.sin(time.monotonic() * 0.8) * 0.8,
+            throttle=throttle,
+            brake=brake,
+            steering=math.sin(now * 0.8) * 0.8,
             steering_angle_degrees=(
-                math.sin(time.monotonic() * 0.8) * 144.0
+                math.sin(now * 0.8) * 144.0
             ),
             fuel_remaining=fuel_remaining,
             fuel_remaining_laps=estimated_laps,
@@ -129,6 +139,8 @@ class PreviewProvider(QObject):
             session_active=True,
             standings=standings,
             relatives=relatives,
+            track_map=track_map,
+            weather=weather,
             car_condition=CarConditionData(
                 tyres=(
                     TyreCondition(82, 18),
@@ -147,7 +159,15 @@ class PreviewProvider(QObject):
                 ),
             ),
             race_flag=RaceFlagData("yellow"),
+            drs=DrsData(("unavailable", "available", "active")[drs_phase]),
         )
+
+    @staticmethod
+    def _pedal_preview_values(now: float) -> tuple[float, float]:
+        wave = math.sin(now * 0.85)
+        throttle = max(0.0, min(1.0, ((wave + 1.0) / 2.0) ** 2))
+        brake = max(0.0, min(1.0, ((1.0 - wave) / 2.0) ** 2))
+        return throttle, brake
 
     def _generate_standings(self) -> StandingsData:
         drivers = (
@@ -225,4 +245,64 @@ class PreviewProvider(QObject):
                 )
                 for position, name, distance, time_gap, lap_difference in drivers
             )
+        )
+
+    def _generate_track_map(self) -> TrackMapData:
+        progress = (time.monotonic() * 0.04) % 1.0
+        vehicles = []
+        for index, offset in enumerate((-0.20, -0.08, 0.0, 0.11, 0.24, 0.38)):
+            lap_progress = (progress + offset) % 1.0
+            angle = math.tau * lap_progress
+            radius_x = 480.0 + 90.0 * math.sin(angle * 2.0)
+            radius_y = 310.0 + 55.0 * math.cos(angle * 3.0)
+            vehicles.append(
+                TrackMapVehicle(
+                    position=index + 1,
+                    driver_name=f"Driver {index + 1}",
+                    vehicle_class="GT3",
+                    lap_distance=lap_progress * 5_000.0,
+                    total_laps=18 + (1 if offset > 0.32 else 0),
+                    world_x=math.cos(angle) * radius_x,
+                    world_y=math.sin(angle) * radius_y,
+                    is_player=index == 2,
+                )
+            )
+        return TrackMapData(
+            game="preview",
+            track_name="Preview",
+            session_id=1,
+            lap_number=18,
+            track_length=5_000.0,
+            vehicles=tuple(vehicles),
+        )
+
+    def _generate_weather(self) -> WeatherData:
+        conditions = ("clear", "light_cloud", "overcast", "light_rain")
+        condition = conditions[int(time.monotonic() / 4) % len(conditions)]
+        rain = {
+            "clear": 0.0,
+            "light_cloud": 0.0,
+            "overcast": 8.0,
+            "light_rain": 36.0,
+        }[condition]
+        return WeatherData(
+            condition=condition,
+            air_temp_c=24.0,
+            track_temp_c=34.0,
+            rain_intensity_percent=rain,
+            track_wetness_percent=max(0.0, rain - 12.0),
+            wind_speed_mps=4.4,
+            wind_direction_degrees=135.0,
+            humidity_percent=62.0,
+            cloud_cover_percent={
+                "clear": 5.0,
+                "light_cloud": 38.0,
+                "overcast": 86.0,
+                "light_rain": 92.0,
+            }[condition],
+            forecast=(
+                WeatherForecastSample(10, "light_cloud", 24.0, 34.0, 15.0),
+                WeatherForecastSample(20, "overcast", 23.0, 31.0, 35.0),
+                WeatherForecastSample(30, "light_rain", 22.0, 29.0, 60.0),
+            ),
         )

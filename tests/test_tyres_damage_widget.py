@@ -77,13 +77,13 @@ class TyresDamageWidgetTest(unittest.TestCase):
         self.addCleanup(widget.close)
         tyre = TyreCondition(100, 27.4)
 
-        self.assertEqual(widget._tyre_text(tyre), "100°C\n27%")
+        self.assertEqual(widget._tyre_text(tyre), "100.0°C\n27%")
         self.assertEqual(
             widget._tyre_text(tyre, wear_first=True),
-            "27%\n100°C",
+            "27%\n100.0°C",
         )
         widget.apply_customization({"temperature_fahrenheit": True})
-        self.assertEqual(widget._tyre_text(tyre), "212°F\n27%")
+        self.assertEqual(widget._tyre_text(tyre), "212.0°F\n27%")
 
     def test_value_font_scales_with_widget_size(self) -> None:
         widget = TyresDamageWidget()

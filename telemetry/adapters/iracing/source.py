@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Callable
 import logging
 import math
+import re
 import threading
 
 import irsdk
@@ -42,6 +43,10 @@ class IRacingTelemetrySource:
         self._thread: threading.Thread | None = None
         self._stop_event = threading.Event()
         self.last_error: Exception | None = None
+        self._position_session_identity: tuple[int, int] | None = None
+        self._position_time: float | None = None
+        self._position_x = 0.0
+        self._position_y = 0.0
 
     @property
     def is_running(self) -> bool:
@@ -167,6 +172,19 @@ class IRacingTelemetrySource:
             or player_info.get("CarScreenNameShort")
             or "iRacing"
         )
+        session_identity = (
+            self._as_int(weekend_info.get("SubSessionID"), 0),
+            session_num,
+        )
+        session_time = self._number(sdk, "SessionTime")
+        track_name = self._track_name(weekend_info)
+        track_length = self._track_length_meters(weekend_info)
+        player_world_x, player_world_y = self._player_world_position(
+            sdk,
+            session_identity,
+            session_time,
+        )
+        tyre_compounds = self._tyre_compounds(driver_info)
         drivers: list[IRacingStandingDriverSnapshot] = []
         relative_drivers: list[IRacingStandingDriverSnapshot] = []
         for driver in raw_drivers:
@@ -191,6 +209,9 @@ class IRacingTelemetrySource:
             if position <= 0:
                 result_position = self._as_int(result.get("Position"), -1)
                 position = result_position + 1 if result_position >= 0 else 0
+            tyre_index = self._array_int(sdk, "CarIdxTireCompound", car_idx, -1)
+            if tyre_index < 0 and car_idx == player_idx:
+                tyre_index = self._integer(sdk, "PlayerTireCompound", -1)
             snapshot = IRacingStandingDriverSnapshot(
                 car_idx=car_idx,
                 driver_name=str(
@@ -251,6 +272,10 @@ class IRacingTelemetrySource:
                     car_idx,
                     -1.0,
                 ),
+                tyre_compound=self._tyre_compound(
+                    tyre_index,
+                    tyre_compounds,
+                ),
             )
             relative_drivers.append(snapshot)
             if player_class < 0 or car_class == player_class:
@@ -273,24 +298,33 @@ class IRacingTelemetrySource:
             self._array_int(sdk, "CarIdxLap", player_idx, 0),
         )
         fuel_litres = self._number(sdk, "FuelLevel")
+        raw_drs_status = self._optional_integer(sdk, "DRS_Status")
+        engine_rpm = self._number(sdk, "RPM")
+        player_snapshot = next(
+            (driver for driver in relative_drivers if driver.is_player),
+            None,
+        )
         return {
-            "session_identity": (
-                self._as_int(weekend_info.get("SubSessionID"), 0),
-                session_num,
-            ),
+            "session_identity": session_identity,
             "session_name": session_name,
             "category": category,
             "current_lap": current_lap,
             "total_laps": total_laps,
-            "elapsed_seconds": self._number(sdk, "SessionTime"),
+            "elapsed_seconds": session_time,
             "total_seconds": total_seconds if timed_race else 0.0,
             "remaining_seconds": self._number(sdk, "SessionTimeRemain"),
             "timed_race": timed_race,
+            "track_name": track_name,
+            "track_length_meters": track_length,
             "drivers": tuple(drivers),
             "relative_drivers": tuple(relative_drivers),
             "current_lap_time": self._number(sdk, "LapCurrentLapTime"),
             "best_lap_time": self._number(sdk, "LapBestLapTime"),
-            "last_lap_time": self._number(sdk, "LapLastLapTime"),
+            "last_lap_time": (
+                player_snapshot.last_lap_time
+                if player_snapshot is not None and player_snapshot.last_lap_time > 0
+                else self._number(sdk, "LapLastLapTime")
+            ),
             "live_delta_to_session_best": self._number(
                 sdk,
                 "LapDeltaToSessionBestLap",
@@ -299,6 +333,12 @@ class IRacingTelemetrySource:
             "lap_distance_percent": self._number(sdk, "LapDistPct"),
             "sector_boundaries": self._sector_boundaries(split_time_info),
             "gear": self._integer(sdk, "Gear"),
+            "engine_rpm": engine_rpm,
+            "rpm_warning_percent": self._rpm_warning_percent(
+                sdk,
+                player_info,
+                engine_rpm,
+            ),
             "steering": self._normalized_steering(sdk),
             "steering_angle_degrees": math.degrees(
                 self._number(sdk, "SteeringWheelAngle")
@@ -309,7 +349,157 @@ class IRacingTelemetrySource:
                 fuel_litres,
                 self._number(sdk, "FuelLevelPct"),
             ),
+            "player_completed_laps": (
+                player_snapshot.completed_laps if player_snapshot is not None else 0
+            ),
+            "drs_status": raw_drs_status or 0,
+            "drs_supported": raw_drs_status is not None,
+            "player_world_x": player_world_x,
+            "player_world_y": player_world_y,
+            "air_temp_c": self._temperature_c(sdk, "AirTemp"),
+            "track_temp_c": self._temperature_c(
+                sdk,
+                "TrackTempCrew",
+                self._temperature_c(sdk, "TrackTemp"),
+            ),
+            "track_wetness_percent": self._track_wetness_percent(sdk),
+            "wind_speed_mps": self._number(sdk, "WindVel", math.nan),
+            "wind_direction_degrees": (
+                math.degrees(self._number(sdk, "WindDir", math.nan)) % 360.0
+            ),
+            "humidity_percent": self._percent_value(
+                sdk,
+                "RelativeHumidity",
+            ),
+            "fog_percent": self._percent_value(sdk, "FogLevel"),
+            "precipitation_percent": self._percent_value(
+                sdk,
+                "Precipitation",
+            ),
+            "cloud_cover_percent": self._skies_cloud_cover(
+                self._value(sdk, "Skies", "")
+            ),
+            "declared_wet": bool(self._value(sdk, "WeatherDeclaredWet", False)),
+            "weather_condition": self._iracing_weather_condition(
+                self._value(sdk, "Skies", "")
+            ),
+            "tyre_temperatures_c": self._tyre_temperatures_c(sdk),
+            "tyre_wear_percent": self._tyre_wear_percent(sdk),
         }
+
+    @classmethod
+    def _track_name(cls, weekend_info: dict) -> str:
+        name = str(
+            weekend_info.get("TrackDisplayName")
+            or weekend_info.get("TrackName")
+            or "iRacing"
+        ).strip()
+        config = str(weekend_info.get("TrackConfigName") or "").strip()
+        if config and config.casefold() != name.casefold():
+            return f"{name} - {config}"
+        return name
+
+    @classmethod
+    def _track_length_meters(cls, weekend_info: dict) -> float:
+        value = weekend_info.get("TrackLength")
+        if value is None:
+            value = weekend_info.get("TrackLengthOfficial")
+        if isinstance(value, (int, float)):
+            number = cls._as_float(value, 0.0)
+            return number * 1000.0 if 0 < number < 100.0 else number
+        text = str(value or "")
+        match = re.search(r"([-+]?\d+(?:[.,]\d+)?)\s*([a-zA-Z]*)", text)
+        if not match:
+            return 0.0
+        number = cls._as_float(match.group(1).replace(",", "."), 0.0)
+        unit = match.group(2).lower()
+        if number <= 0:
+            return 0.0
+        if unit.startswith("mi"):
+            return number * 1609.344
+        if unit in {"m", "meter", "meters", "metre", "metres"}:
+            return number
+        return number * 1000.0
+
+    def _player_world_position(
+        self,
+        sdk,
+        session_identity: tuple[int, int],
+        session_time: float,
+    ) -> tuple[float, float]:
+        latitude = self._optional_number(sdk, "Lat")
+        longitude = self._optional_number(sdk, "Lon")
+        if latitude is None or longitude is None:
+            return self._integrated_player_position(
+                sdk,
+                session_identity,
+                session_time,
+            )
+        lat_rad = self._angle_to_radians(latitude)
+        lon_rad = self._angle_to_radians(longitude)
+        earth_radius_m = 6_371_000.0
+        return (
+            lon_rad * earth_radius_m * math.cos(lat_rad),
+            lat_rad * earth_radius_m,
+        )
+
+    def _integrated_player_position(
+        self,
+        sdk,
+        session_identity: tuple[int, int],
+        session_time: float,
+    ) -> tuple[float, float]:
+        if (
+            self._position_session_identity != session_identity
+            or self._position_time is None
+            or session_time < self._position_time
+        ):
+            self._position_session_identity = session_identity
+            self._position_time = session_time
+            self._position_x = 0.0
+            self._position_y = 0.0
+            return self._position_x, self._position_y
+
+        dt = session_time - self._position_time
+        self._position_time = session_time
+        if dt <= 0.0:
+            return self._position_x, self._position_y
+        if dt > 1.0:
+            return self._position_x, self._position_y
+
+        world_velocity = self._player_world_velocity(sdk)
+        if world_velocity is None:
+            return self._position_x, self._position_y
+
+        velocity_x, velocity_y = world_velocity
+        self._position_x += velocity_x * dt
+        self._position_y += velocity_y * dt
+        return self._position_x, self._position_y
+
+    def _player_world_velocity(self, sdk) -> tuple[float, float] | None:
+        yaw = self._optional_number(sdk, "YawNorth")
+        if yaw is None:
+            yaw = self._optional_number(sdk, "Yaw")
+        speed = self._optional_number(sdk, "Speed")
+        if speed is not None and yaw is not None:
+            return math.sin(yaw) * speed, math.cos(yaw) * speed
+
+        local_x = self._optional_number(sdk, "VelocityX")
+        local_z = self._optional_number(sdk, "VelocityZ")
+        if local_x is None or local_z is None:
+            return None
+        if yaw is None:
+            return local_x, local_z
+        return (
+            math.cos(yaw) * local_x + math.sin(yaw) * local_z,
+            -math.sin(yaw) * local_x + math.cos(yaw) * local_z,
+        )
+
+    @staticmethod
+    def _angle_to_radians(value: float) -> float:
+        if abs(value) <= math.tau:
+            return value
+        return math.radians(value)
 
     @classmethod
     def _normalized_steering(cls, sdk) -> float:
@@ -319,6 +509,33 @@ class IRacingTelemetrySource:
             return 0.0
         return min(1.0, max(-1.0, angle / maximum))
 
+    @classmethod
+    def _rpm_warning_percent(
+        cls,
+        sdk,
+        player_info: dict,
+        engine_rpm: float,
+    ) -> int:
+        indicator = cls._optional_number(sdk, "ShiftIndicatorPct")
+        if indicator is not None and math.isfinite(indicator):
+            percent = indicator * 100.0 if indicator <= 1.0 else indicator
+            return round(min(100.0, max(0.0, percent)))
+
+        first_rpm = cls._as_float(player_info.get("DriverCarSLFirstRPM"), 0.0)
+        shift_rpm = cls._as_float(player_info.get("DriverCarSLShiftRPM"), 0.0)
+        if shift_rpm <= first_rpm:
+            shift_rpm = cls._as_float(player_info.get("DriverCarSLLastRPM"), 0.0)
+        if shift_rpm > first_rpm and engine_rpm > first_rpm:
+            progress = (engine_rpm - first_rpm) / (shift_rpm - first_rpm)
+            return round(min(100.0, max(0.0, progress * 100.0)))
+
+        redline = cls._as_float(player_info.get("DriverCarRedLine"), 0.0)
+        if redline <= 0:
+            redline = cls._as_float(player_info.get("DriverCarSLBlinkRPM"), 0.0)
+        if redline > 0:
+            return round(min(100.0, max(0.0, engine_rpm / redline * 100.0)))
+        return 0
+
     @staticmethod
     def _fuel_capacity_litres(fuel_litres: float, fuel_percent: float) -> float:
         if fuel_litres <= 0:
@@ -327,6 +544,172 @@ class IRacingTelemetrySource:
         if percent > 0:
             return fuel_litres / percent
         return fuel_litres
+
+    @classmethod
+    def _temperature_c(
+        cls,
+        sdk,
+        key: str,
+        default: float = math.nan,
+    ) -> float:
+        value = cls._number(sdk, key, default)
+        if not math.isfinite(value):
+            return default
+        # iRacing exposes temperatures in Celsius by default, but some SDK
+        # wrappers/user data can provide Fahrenheit values.
+        if value > 80.0:
+            return (value - 32.0) * 5.0 / 9.0
+        return value
+
+    @classmethod
+    def _tyre_temperatures_c(
+        cls,
+        sdk,
+    ) -> tuple[float, float, float, float]:
+        return tuple(
+            cls._average_optional_numbers(
+                cls._tyre_temperature_c(sdk, f"{prefix}tempC{side}")
+                for side in ("L", "M", "R")
+            )
+            for prefix in ("LF", "RF", "LR", "RR")
+        )
+
+    @classmethod
+    def _tyre_temperature_c(cls, sdk, key: str) -> float | None:
+        value = cls._optional_number(sdk, key)
+        if value is None or not math.isfinite(value):
+            return None
+        # Tyres can be hotter than 80C, so only treat implausibly high values
+        # as Fahrenheit user-unit data.
+        if value > 150.0:
+            return (value - 32.0) * 5.0 / 9.0
+        return value
+
+    @classmethod
+    def _tyre_wear_percent(
+        cls,
+        sdk,
+    ) -> tuple[float, float, float, float]:
+        return tuple(
+            cls._average_optional_numbers(
+                cls._tyre_wear_value(sdk, f"{prefix}wear{side}")
+                for side in ("L", "M", "R")
+            )
+            for prefix in ("LF", "RF", "LR", "RR")
+        )
+
+    @classmethod
+    def _tyre_wear_value(cls, sdk, key: str) -> float | None:
+        value = cls._optional_number(sdk, key)
+        if value is None or not math.isfinite(value):
+            return None
+        if value <= 1.0:
+            value *= 100.0
+        return min(100.0, max(0.0, value))
+
+    @staticmethod
+    def _average_optional_numbers(values) -> float:
+        samples = tuple(value for value in values if value is not None)
+        if not samples:
+            return 0.0
+        return sum(samples) / len(samples)
+
+    @classmethod
+    def _percent_value(cls, sdk, key: str) -> float:
+        value = cls._number(sdk, key, math.nan)
+        if not math.isfinite(value):
+            return math.nan
+        return min(100.0, max(0.0, value * 100.0 if value <= 1.0 else value))
+
+    @classmethod
+    def _track_wetness_percent(cls, sdk) -> float:
+        value = cls._number(sdk, "TrackWetness", math.nan)
+        if not math.isfinite(value):
+            return math.nan
+        if float(value).is_integer() and 0 <= value <= 7:
+            return {
+                0: math.nan,
+                1: 0.0,
+                2: 5.0,
+                3: 12.0,
+                4: 25.0,
+                5: 50.0,
+                6: 75.0,
+                7: 100.0,
+            }[int(value)]
+        return min(100.0, max(0.0, value * 100.0 if value <= 1.0 else value))
+
+    @staticmethod
+    def _skies_cloud_cover(value) -> float:
+        text = str(value or "").strip().casefold()
+        if not text:
+            return math.nan
+        if "clear" in text or "fair" in text:
+            return 0.0
+        if "partly" in text:
+            return 35.0
+        if "mostly" in text:
+            return 65.0
+        if "overcast" in text:
+            return 90.0
+        return math.nan
+
+    @staticmethod
+    def _iracing_weather_condition(value) -> str:
+        text = str(value or "").strip().casefold()
+        if "overcast" in text:
+            return "overcast"
+        if "mostly" in text or "partly" in text:
+            return "light_cloud"
+        if "clear" in text or "fair" in text:
+            return "clear"
+        return "unknown"
+
+    @classmethod
+    def _tyre_compounds(cls, driver_info: dict) -> dict[int, str]:
+        compounds: dict[int, str] = {}
+        for item in cls._sequence(driver_info.get("DriverTires")):
+            tyre = cls._mapping(item)
+            index = cls._as_int(tyre.get("TireIndex"), -1)
+            if index < 0:
+                continue
+            compound = cls._compound_abbreviation(
+                str(tyre.get("TireCompoundType") or "")
+            )
+            if compound:
+                compounds[index] = compound
+        return compounds
+
+    @staticmethod
+    def _compound_abbreviation(value: str) -> str:
+        normalized = value.strip().lower().replace("_", " ").replace("-", " ")
+        if not normalized:
+            return ""
+        if "inter" in normalized:
+            return "I"
+        if "wet" in normalized or "rain" in normalized:
+            return "W"
+        if "hard" in normalized:
+            return "H"
+        if "medium" in normalized:
+            return "M"
+        if "soft" in normalized:
+            return "S"
+        if "qual" in normalized:
+            return "Q"
+        if "primary" in normalized:
+            return "P"
+        if "alternate" in normalized:
+            return "A"
+        if "all purpose" in normalized or "all-purpose" in normalized:
+            return "A"
+        return normalized[:1].upper()
+
+    @staticmethod
+    def _tyre_compound(index: int, compounds: dict[int, str]) -> str:
+        if index < 0:
+            return ""
+        return compounds.get(index, "")
 
     @classmethod
     def _sector_boundaries(cls, split_time_info: dict) -> tuple[float, float]:
@@ -419,6 +802,20 @@ class IRacingTelemetrySource:
     @classmethod
     def _integer(cls, sdk, key: str, default: int = 0) -> int:
         return cls._as_int(cls._value(sdk, key, default), default)
+
+    @classmethod
+    def _optional_integer(cls, sdk, key: str) -> int | None:
+        value = cls._value(sdk, key, None)
+        if value is None:
+            return None
+        return cls._as_int(value, 0)
+
+    @classmethod
+    def _optional_number(cls, sdk, key: str) -> float | None:
+        value = cls._value(sdk, key, None)
+        if value is None:
+            return None
+        return cls._as_float(value, math.nan)
 
     def _shutdown_sdk(self) -> None:
         sdk = self._sdk

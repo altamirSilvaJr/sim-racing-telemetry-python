@@ -1,13 +1,24 @@
 # Racing Game Telemetry HUB
 
-Overlay de telemetria para F1 25 desenvolvido com Python, PySide6 e
-PyQtGraph.
+Overlay de telemetria para simuladores de corrida desenvolvido com Python,
+PySide6 e PyQtGraph. O HUB permite selecionar o simulador, ativar widgets em
+preview para editar posicao/tamanho e usar o overlay ao vivo enquanto o jogo
+envia dados.
+
+## Jogos Compativeis
+
+| Simulador | Fonte de dados | Status |
+| --- | --- | --- |
+| F1 25 | UDP Telemetry 2025 | Suportado |
+| Le Mans Ultimate | Shared memory oficial e API local do jogo | Suportado |
+| iRacing | Shared memory via `pyirsdk` | Suportado |
 
 ## Requisitos
 
 - Windows
 - Python 3.13+
-- F1 25 com telemetria UDP habilitada
+- Dependencias de `requirements.txt`
+- Jogo compativel instalado e executando
 
 ## Instalacao
 
@@ -22,7 +33,27 @@ python -m venv .venv
 .venv\Scripts\python main.py
 ```
 
-## Configuracao do F1 25
+## Como Usar
+
+1. Abra o jogo desejado.
+2. Execute o HUB.
+3. Escolha o simulador pelos icones da coluna esquerda.
+4. Marque os widgets que deseja usar.
+5. Use `Preview` para posicionar, redimensionar e personalizar sem depender do
+   jogo.
+6. Use `Enable` para iniciar o overlay ao vivo.
+7. Use `Save layout` para salvar posicao, tamanho, visibilidade, lock e
+   personalizacao por simulador.
+
+Com o overlay visivel, arraste os widgets destravados diretamente pela tela. O
+canto inferior direito redimensiona o widget na diagonal, mantendo proporcao. O
+botao `Lock` impede movimento acidental e deixa o widget transparente ao mouse.
+
+## Configuracao por Jogo
+
+### F1 25
+
+No jogo, configure:
 
 ```text
 UDP Telemetry: On
@@ -32,71 +63,148 @@ UDP Format: 2025
 Your Telemetry: Public
 ```
 
-Host e porta podem ser alterados na aplicacao. `Save Layout` salva o
-layout e reaplica a configuracao do listener UDP.
+Host e porta podem ser alterados no HUB. `Save layout` salva tambem a
+configuracao do listener UDP.
 
-## Fluxo
+### Le Mans Ultimate
 
-1. `Enable Preview` abre os widgets ativos com dados simulados para edicao.
-2. `Enable Live Overlay` aguarda a telemetria do jogo e mostra os widgets
-   apenas enquanto dados reais estiverem chegando.
-3. Apos dez segundos sem novos dados, o overlay ao vivo e ocultado e o
-   estado muda para `WAITING_FOR_DATA`.
-4. Um novo pacote restaura automaticamente o estado ao vivo e os widgets.
+O HUB le a shared memory oficial do jogo. Abra uma sessao no LMU e ative o
+overlay ao vivo. Alguns widgets tambem aproveitam dados da API local do jogo
+quando ela esta disponivel.
 
-Os ultimos valores sao preservados durante uma interrupcao, mas os widgets
-ficam ocultos ate o fluxo de dados retornar.
-O modo de preview simulado atualiza a 20 Hz para facilitar a leitura e o
-ajuste visual dos widgets.
+### iRacing
 
-## Widgets
+O HUB usa `pyirsdk` para ler a shared memory do iRacing. Abra o simulador e
+entre em uma sessao antes de ativar o overlay ao vivo.
 
-- Brake / Throttle com historico em tempo real.
-- Fuel com quantidade restante, consumo medio e voltas estimadas.
-- Timing com volta atual, volta anterior, melhor volta e comparacao.
-- Gear / RPM / Speed com marcha, velocidade, RPM, arco progressivo e LEDs
-  de troca sincronizados com o warning do jogo.
-- Timing horizontal com delta versus melhor volta, volta atual, volta
-  anterior e melhor volta.
-- Standings com classificacao, composto dos pneus, logos das equipes, gaps,
-  melhores voltas, comparativo das tres ultimas voltas e ultima parada nos
-  boxes, alem de recortes configuraveis do lider e da posicao do jogador.
-- Relatives com os carros fisicamente mais proximos a frente e atras do
-  jogador, independentemente da classificacao, e destaque para diferencas
-  de volta.
-- Tyres / Damage com temperatura interna e desgaste individual dos pneus,
-  unidade Celsius ou Fahrenheit e danos independentes das asas dianteiras
-  e traseira.
-- Race Flags com bandeiras verde, azul, amarela, vermelha e quadriculada,
-  alem dos estados de Safety Car e Virtual Safety Car. No modo live, o
-  widget aparece apenas enquanto houver um estado de bandeira ativo.
-- System Clock com a hora local atualizada a cada segundo em um painel
-  compacto com formato de capsula.
-- ERS com carga em tres niveis, porcentagem, modo de entrega ou recuperacao
-  e alerta piscante quando a bateria esta vazia.
+Observacao: no iRacing, temperatura e desgaste dos pneus expostos pelo SDK nao
+sao atualizados continuamente durante a pilotagem em todos os contextos; muitas
+leituras refletem dados de box/garage.
 
-Com o overlay habilitado, arraste os widgets destravados diretamente pela
-tela. O canto inferior direito permite redimensiona-los diagonalmente,
-mantendo a proporcao entre largura e altura. O botao `Lock` de cada item
-impede movimentos acidentais e deixa aquele widget transparente ao mouse.
-Posicao, tamanho, visibilidade, lock e resolucao sao persistidos em
-`config/layout.json`.
+## Fluxo do Overlay
 
-O botao `Edit` abre a personalizacao visual do widget. Todos permitem
-alterar fundo, opacidade e texto. Brake / Throttle tambem permite configurar
-cores e espessura das linhas; Fuel permite alterar a cor da barra; Timing
-permite definir as cores dos deltas positivo e negativo. As alteracoes sao
-visualizadas imediatamente e persistidas por `Save Layout`.
-Gear / RPM / Speed permite configurar as cores das faixas baixa, media e
-de warning do RPM.
-Standings permite escolher as colunas opcionais, incluindo comparativos e
-parada nos boxes, as cores de destaque e quantas linhas aparecem abaixo do
-lider e ao redor do jogador. Posicao e carro permanecem sempre visiveis.
-Relatives permite escolher entre um e cinco carros a frente e atras, alem
-das cores usadas para carros uma ou mais voltas atras ou a frente.
-Tyres / Damage permite alternar a exibicao de temperatura entre Celsius e
-Fahrenheit.
-Todos os widgets permitem ocultar o contorno pela janela de edicao.
+- `Preview` mostra os widgets ativos com dados simulados para edicao.
+- `Enable` aguarda dados reais do jogo e mostra os widgets apenas quando ha
+  telemetria de sessao ativa.
+- Apos dez segundos sem novos dados, o overlay ao vivo e ocultado.
+- Quando o fluxo de dados retorna, os widgets aparecem automaticamente.
+
+## Widgets Disponiveis
+
+| Widget | F1 25 | LMU | iRacing |
+| --- | :---: | :---: | :---: |
+| Brake / Throttle | Sim | Sim | Sim |
+| Fuel | Sim | Sim | Sim |
+| Timing | Sim | Sim | Sim |
+| Laps Comparison | Sim | Sim | Sim |
+| Gear / RPM / Speed | Sim | Sim | Nao |
+| Standings | Sim | Sim | Sim |
+| Relatives | Sim | Sim | Sim |
+| Tyres / Damage | Sim | Sim | Sim |
+| Track Map | Sim | Sim | Sim |
+| Weather | Sim | Sim | Sim |
+| Race Flag | Sim | Nao | Nao |
+| System Clock | Sim | Sim | Sim |
+| ERS | Sim | Nao | Nao |
+| DRS | Sim | Nao | Sim |
+
+## Galeria dos Widgets
+
+### Brake / Throttle
+
+Historico de acelerador e freio, barras verticais, marcha, volante, velocidade
+e LEDs de RPM.
+
+![Brake / Throttle](docs/assets/widgets/brake-throttle.png)
+
+### Fuel
+
+Combustivel restante, consumo medio e estimativa de voltas.
+
+![Fuel](docs/assets/widgets/fuel.png)
+
+### Timing
+
+Delta, volta atual, volta anterior, melhor volta e setores.
+
+![Timing](docs/assets/widgets/timing.png)
+
+### Laps Comparison
+
+Tabela de voltas do jogador com setores, melhor volta e volta ideal.
+
+![Laps Comparison](docs/assets/widgets/laps-comparison.png)
+
+### Gear / RPM / Speed
+
+Marcha, velocidade, RPM, arco progressivo, LEDs e sugestao de marcha quando
+disponivel.
+
+![Gear / RPM / Speed](docs/assets/widgets/gear-rpm-speed.png)
+
+### Standings
+
+Classificacao com posicao, piloto, pneus, carro, gaps, voltas, comparativos,
+pit stops e penalidades.
+
+![Standings](docs/assets/widgets/standings.png)
+
+### Relatives
+
+Carros mais proximos fisicamente, com posicao, nome e gap temporal.
+
+![Relatives](docs/assets/widgets/relatives.png)
+
+### Tyres / Damage
+
+Temperatura, condicao dos pneus e representacao visual de danos quando o jogo
+fornece essas informacoes.
+
+![Tyres / Damage](docs/assets/widgets/tyres-damage.png)
+
+### Track Map
+
+Mapa construido a partir da telemetria da pista, posicao dos carros e destaque
+por categoria.
+
+![Track Map](docs/assets/widgets/track-map.png)
+
+### Weather
+
+Condicao do clima, ar, pista, chuva, vento e previsao quando disponivel.
+
+![Weather](docs/assets/widgets/weather.png)
+
+### Race Flag
+
+Bandeira ativa da corrida com texto e cor correspondente.
+
+![Race Flag](docs/assets/widgets/race-flag.png)
+
+### System Clock
+
+Hora local do sistema em formato compacto.
+
+![System Clock](docs/assets/widgets/system-clock.png)
+
+### ERS
+
+Carga da bateria, modo de entrega/recuperacao e alerta visual.
+
+![ERS](docs/assets/widgets/ers.png)
+
+### DRS
+
+Estado do DRS: indisponivel, disponivel ou ativo.
+
+![DRS](docs/assets/widgets/drs.png)
+
+## Personalizacao
+
+O botao `Edit` abre as opcoes visuais de cada widget. Todos os widgets permitem
+alterar fundo, opacidade, cor do texto e visibilidade do contorno. Alguns
+widgets possuem opcoes especificas, como colunas do Standings, quantidade de
+linhas no Relatives, cores de RPM, unidade de temperatura e cores do Track Map.
 
 ## Diagnostico
 
@@ -106,8 +214,8 @@ Logs rotativos sao gravados em:
 logs/racing_game_hub.log
 ```
 
-Se o combustivel chegar zerado repetidamente, confira se `Your Telemetry`
-esta configurado como `Public`.
+Se o combustivel do F1 25 chegar zerado repetidamente, confira se `Your
+Telemetry` esta configurado como `Public`.
 
 ## Testes
 

@@ -7,15 +7,15 @@
   "widgets": [
     {
       "widget_id": "brake_throttle_widget",
-      "x": 1419,
-      "y": 1150,
-      "width": 594,
-      "height": 192,
+      "x": 1385,
+      "y": 1158,
+      "width": 676,
+      "height": 227,
       "visible": true,
       "locked": false,
       "customization": {
         "background_color": "#161b22",
-        "background_opacity": 70,
+        "background_opacity": 50,
         "text_color": "#f0f6fc",
         "show_border": true,
         "throttle_line_color": "#2ea043",
@@ -26,46 +26,54 @@
         "show_throttle": true,
         "show_brake": true,
         "show_gear": true,
+        "show_rpm_leds": true,
         "show_steering": true,
         "show_speed": true,
         "graph_width": 250,
         "throttle_width": 50,
-        "throttle_bar_width": 25,
+        "throttle_bar_width": 30,
         "brake_width": 50,
-        "brake_bar_width": 18,
-        "gear_size": 100,
-        "steering_size": 100,
-        "speed_width": 133,
-        "speed_font_size": 25
+        "brake_bar_width": 30,
+        "gear_size": 88,
+        "rpm_led_size": 22,
+        "rpm_led_spacing": 31,
+        "rpm_led_height": 40,
+        "rpm_led_margin": 35,
+        "steering_size": 88,
+        "speed_width": 90,
+        "speed_font_size": 18,
+        "rpm_low_color": "#20d98b",
+        "rpm_mid_color": "#f2c94c",
+        "rpm_high_color": "#ff4d57"
       }
     },
     {
       "widget_id": "fuel_widget",
-      "x": 3100,
-      "y": 40,
-      "width": 300,
-      "height": 140,
+      "x": 926,
+      "y": 1172,
+      "width": 445,
+      "height": 208,
       "visible": true,
       "locked": false,
       "customization": {
         "background_color": "#161b22",
-        "background_opacity": 100,
+        "background_opacity": 50,
         "text_color": "#f0f6fc",
-        "show_border": true,
+        "show_border": false,
         "fuel_bar_color": "#d29922"
       }
     },
     {
       "widget_id": "time_widget",
-      "x": 2089,
-      "y": 32,
+      "x": 1253,
+      "y": 152,
       "width": 760,
       "height": 150,
       "visible": true,
       "locked": false,
       "customization": {
         "background_color": "#161b22",
-        "background_opacity": 45,
+        "background_opacity": 65,
         "text_color": "#f0f6fc",
         "show_border": false,
         "positive_delta_color": "#f85149",
@@ -73,11 +81,11 @@
       }
     },
     {
-      "widget_id": "gear_rpm_widget",
-      "x": 1505,
-      "y": 1230,
-      "width": 430,
-      "height": 150,
+      "widget_id": "laps_comparison_widget",
+      "x": 9,
+      "y": 432,
+      "width": 520,
+      "height": 78,
       "visible": true,
       "locked": false,
       "customization": {
@@ -85,6 +93,23 @@
         "background_opacity": 100,
         "text_color": "#f0f6fc",
         "show_border": true,
+        "best_value_color": "#c05cff",
+        "visible_laps": 5
+      }
+    },
+    {
+      "widget_id": "gear_rpm_widget",
+      "x": 1369,
+      "y": 1171,
+      "width": 690,
+      "height": 241,
+      "visible": false,
+      "locked": false,
+      "customization": {
+        "background_color": "#161b22",
+        "background_opacity": 68,
+        "text_color": "#f0f6fc",
+        "show_border": false,
         "rpm_low_color": "#20d98b",
         "rpm_mid_color": "#f2c94c",
         "rpm_high_color": "#ff4d57"
@@ -92,15 +117,15 @@
     },
     {
       "widget_id": "standings_widget",
-      "x": 9,
-      "y": 27,
-      "width": 620,
-      "height": 481,
+      "x": 2071,
+      "y": 15,
+      "width": 799,
+      "height": 385,
       "visible": true,
       "locked": false,
       "customization": {
         "background_color": "#161b22",
-        "background_opacity": 40,
+        "background_opacity": 53,
         "text_color": "#f0f6fc",
         "show_border": true,
         "fastest_lap_color": "#c05cff",
@@ -109,49 +134,49 @@
         "show_tyre": true,
         "show_gap": true,
         "show_fastest_lap": true,
-        "show_last_lap": false,
+        "show_last_lap": true,
         "show_lap_deltas": true,
         "show_pit_stop": true,
-        "leader_rows": 4,
+        "leader_rows": 2,
         "player_rows": 2,
         "row_height": 40,
-        "column_width_position": 32,
+        "column_width_position": 0,
         "item_scale_position": 100,
-        "column_width_driver": 152,
+        "column_width_driver": 137,
         "item_scale_driver": 100,
         "column_width_tyre": 0,
-        "item_scale_tyre": 100,
+        "item_scale_tyre": 79,
         "column_width_team": 0,
         "item_scale_team": 100,
-        "column_width_gap": 65,
+        "column_width_gap": 0,
         "item_scale_gap": 100,
-        "column_width_fastest": 65,
+        "column_width_fastest": 100,
         "item_scale_fastest": 100,
-        "column_width_last": 65,
+        "column_width_last": 100,
         "item_scale_last": 100,
-        "column_width_lap_delta_0": 40,
+        "column_width_lap_delta_0": 50,
         "item_scale_lap_delta_0": 100,
-        "column_width_lap_delta_1": 40,
+        "column_width_lap_delta_1": 50,
         "item_scale_lap_delta_1": 100,
-        "column_width_lap_delta_2": 40,
+        "column_width_lap_delta_2": 50,
         "item_scale_lap_delta_2": 100,
-        "column_width_pit_stop": 40,
+        "column_width_pit_stop": 100,
         "item_scale_pit_stop": 100,
-        "column_width_penalty": 40,
+        "column_width_penalty": 50,
         "item_scale_penalty": 100
       }
     },
     {
       "widget_id": "relatives_widget",
-      "x": 2020,
-      "y": 1115,
+      "x": 2076,
+      "y": 1145,
       "width": 260,
       "height": 260,
       "visible": true,
       "locked": false,
       "customization": {
         "background_color": "#161b22",
-        "background_opacity": 55,
+        "background_opacity": 68,
         "text_color": "#f0f6fc",
         "show_border": false,
         "lap_behind_color": "#287ea8",
@@ -167,21 +192,63 @@
         "header_text_color": "#e6edf3",
         "relative_rows_ahead": 3,
         "relative_rows_behind": 3,
-        "relative_row_height": 32,
+        "relative_row_height": 34,
         "relative_position_width": 44,
         "relative_header_font_size": 19,
         "relative_position_font_size": 17,
-        "relative_driver_font_size": 18,
+        "relative_driver_font_size": 17,
         "relative_gap_font_size": 17,
-        "relative_gap_width": 56
+        "relative_gap_width": 56,
+        "relative_gap_decimals": 1
       }
     },
     {
       "widget_id": "tyres_damage_widget",
-      "x": 2900,
-      "y": 980,
-      "width": 500,
-      "height": 420,
+      "x": 2409,
+      "y": 1163,
+      "width": 220,
+      "height": 185,
+      "visible": true,
+      "locked": false,
+      "customization": {
+        "background_color": "#161b22",
+        "background_opacity": 55,
+        "text_color": "#f0f6fc",
+        "show_border": false,
+        "temperature_fahrenheit": false
+      }
+    },
+    {
+      "widget_id": "track_map_widget",
+      "x": 2940,
+      "y": 332,
+      "width": 459,
+      "height": 459,
+      "visible": true,
+      "locked": false,
+      "customization": {
+        "background_color": "#161b22",
+        "background_opacity": 0,
+        "text_color": "#f0f6fc",
+        "show_border": false,
+        "map_color": "#ffffff",
+        "map_outline_color": "#05070a",
+        "player_color": "#ffff00",
+        "same_lap_color": "#e6edf3",
+        "lap_ahead_color": "#ff4d57",
+        "lap_behind_color": "#3b82f6",
+        "marker_size": 23,
+        "show_track_name": false,
+        "keep_updating_map": false,
+        "update_map_only_with_faster_lap": true
+      }
+    },
+    {
+      "widget_id": "weather_widget",
+      "x": 3097,
+      "y": 827,
+      "width": 300,
+      "height": 190,
       "visible": true,
       "locked": false,
       "customization": {
@@ -189,13 +256,14 @@
         "background_opacity": 100,
         "text_color": "#f0f6fc",
         "show_border": true,
-        "temperature_fahrenheit": false
+        "weather_accent_color": "#38bdf8",
+        "show_weather_forecast": true
       }
     },
     {
       "widget_id": "race_flag_widget",
-      "x": 1505,
-      "y": 40,
+      "x": 1430,
+      "y": 157,
       "width": 430,
       "height": 110,
       "visible": true,
@@ -209,25 +277,40 @@
     },
     {
       "widget_id": "system_clock_widget",
-      "x": 0,
-      "y": 1304,
+      "x": 4,
+      "y": 1312,
       "width": 240,
       "height": 72,
       "visible": true,
       "locked": false,
       "customization": {
         "background_color": "#161b22",
-        "background_opacity": 61,
+        "background_opacity": 31,
         "text_color": "#f0f6fc",
-        "show_border": false
+        "show_border": true
       }
     },
     {
       "widget_id": "ers_widget",
-      "x": 40,
-      "y": 1100,
-      "width": 150,
-      "height": 300,
+      "x": 1239,
+      "y": 1171,
+      "width": 120,
+      "height": 240,
+      "visible": true,
+      "locked": false,
+      "customization": {
+        "background_color": "#161b22",
+        "background_opacity": 100,
+        "text_color": "#f0f6fc",
+        "show_border": true
+      }
+    },
+    {
+      "widget_id": "drs_widget",
+      "x": 3280,
+      "y": 1260,
+      "width": 120,
+      "height": 120,
       "visible": true,
       "locked": false,
       "customization": {
@@ -238,7 +321,7 @@
       }
     }
   ],
-  "game": "iracing",
+  "game": "lmu",
   "layouts": {
     "lmu": {
       "refresh_rate": 60,
@@ -249,49 +332,57 @@
       "widgets": [
         {
           "widget_id": "brake_throttle_widget",
-          "x": 1413,
-          "y": 931,
-          "width": 570,
-          "height": 192,
+          "x": 1385,
+          "y": 1158,
+          "width": 676,
+          "height": 227,
           "visible": true,
           "locked": false,
           "customization": {
             "background_color": "#161b22",
-            "background_opacity": 100,
+            "background_opacity": 50,
             "text_color": "#f0f6fc",
             "show_border": true,
             "throttle_line_color": "#2ea043",
             "brake_line_color": "#f85149",
-            "line_width": 1,
+            "line_width": 4,
             "show_title": true,
             "show_graph": true,
             "show_throttle": true,
             "show_brake": true,
             "show_gear": true,
+            "show_rpm_leds": true,
             "show_steering": true,
             "show_speed": true,
             "graph_width": 250,
             "throttle_width": 50,
-            "throttle_bar_width": 18,
+            "throttle_bar_width": 30,
             "brake_width": 50,
-            "brake_bar_width": 18,
+            "brake_bar_width": 30,
             "gear_size": 88,
+            "rpm_led_size": 22,
+            "rpm_led_spacing": 31,
+            "rpm_led_height": 40,
+            "rpm_led_margin": 35,
             "steering_size": 88,
             "speed_width": 90,
-            "speed_font_size": 13
+            "speed_font_size": 18,
+            "rpm_low_color": "#20d98b",
+            "rpm_mid_color": "#f2c94c",
+            "rpm_high_color": "#ff4d57"
           }
         },
         {
           "widget_id": "fuel_widget",
-          "x": 913,
-          "y": 1193,
+          "x": 926,
+          "y": 1172,
           "width": 445,
           "height": 208,
           "visible": true,
           "locked": false,
           "customization": {
             "background_color": "#161b22",
-            "background_opacity": 68,
+            "background_opacity": 50,
             "text_color": "#f0f6fc",
             "show_border": false,
             "fuel_bar_color": "#d29922"
@@ -315,12 +406,29 @@
           }
         },
         {
+          "widget_id": "laps_comparison_widget",
+          "x": 9,
+          "y": 432,
+          "width": 520,
+          "height": 78,
+          "visible": true,
+          "locked": false,
+          "customization": {
+            "background_color": "#161b22",
+            "background_opacity": 100,
+            "text_color": "#f0f6fc",
+            "show_border": true,
+            "best_value_color": "#c05cff",
+            "visible_laps": 5
+          }
+        },
+        {
           "widget_id": "gear_rpm_widget",
           "x": 1369,
           "y": 1171,
           "width": 690,
           "height": 241,
-          "visible": true,
+          "visible": false,
           "locked": false,
           "customization": {
             "background_color": "#161b22",
@@ -334,17 +442,17 @@
         },
         {
           "widget_id": "standings_widget",
-          "x": 2253,
-          "y": 0,
-          "width": 653,
-          "height": 333,
+          "x": 2071,
+          "y": 15,
+          "width": 799,
+          "height": 385,
           "visible": true,
           "locked": false,
           "customization": {
             "background_color": "#161b22",
-            "background_opacity": 70,
+            "background_opacity": 53,
             "text_color": "#f0f6fc",
-            "show_border": false,
+            "show_border": true,
             "fastest_lap_color": "#c05cff",
             "personal_best_color": "#3fb950",
             "show_driver": true,
@@ -354,39 +462,39 @@
             "show_last_lap": true,
             "show_lap_deltas": true,
             "show_pit_stop": true,
-            "leader_rows": 5,
-            "player_rows": 1,
-            "row_height": 28,
+            "leader_rows": 2,
+            "player_rows": 2,
+            "row_height": 40,
             "column_width_position": 0,
             "item_scale_position": 100,
-            "column_width_driver": 158,
+            "column_width_driver": 137,
             "item_scale_driver": 100,
             "column_width_tyre": 0,
-            "item_scale_tyre": 100,
+            "item_scale_tyre": 79,
             "column_width_team": 0,
             "item_scale_team": 100,
             "column_width_gap": 0,
             "item_scale_gap": 100,
-            "column_width_fastest": 0,
+            "column_width_fastest": 100,
             "item_scale_fastest": 100,
-            "column_width_last": 0,
+            "column_width_last": 100,
             "item_scale_last": 100,
-            "column_width_lap_delta_0": 0,
+            "column_width_lap_delta_0": 50,
             "item_scale_lap_delta_0": 100,
-            "column_width_lap_delta_1": 0,
+            "column_width_lap_delta_1": 50,
             "item_scale_lap_delta_1": 100,
-            "column_width_lap_delta_2": 0,
+            "column_width_lap_delta_2": 50,
             "item_scale_lap_delta_2": 100,
-            "column_width_pit_stop": 0,
+            "column_width_pit_stop": 100,
             "item_scale_pit_stop": 100,
-            "column_width_penalty": 0,
-            "item_scale_penalty": 107
+            "column_width_penalty": 50,
+            "item_scale_penalty": 100
           }
         },
         {
           "widget_id": "relatives_widget",
-          "x": 2068,
-          "y": 1155,
+          "x": 2076,
+          "y": 1145,
           "width": 260,
           "height": 260,
           "visible": true,
@@ -398,8 +506,25 @@
             "show_border": false,
             "lap_behind_color": "#287ea8",
             "lap_ahead_color": "#a83d48",
+            "row_even_color": "#1b2027",
+            "row_odd_color": "#202733",
+            "player_row_color": "#19586e",
+            "row_separator_color": "#3e454f",
+            "position_background_color": "#f5f7fa",
+            "position_text_color": "#111318",
+            "driver_text_color": "#e6edf3",
+            "gap_text_color": "#e6edf3",
+            "header_text_color": "#e6edf3",
             "relative_rows_ahead": 3,
-            "relative_rows_behind": 3
+            "relative_rows_behind": 3,
+            "relative_row_height": 34,
+            "relative_position_width": 44,
+            "relative_header_font_size": 19,
+            "relative_position_font_size": 17,
+            "relative_driver_font_size": 17,
+            "relative_gap_font_size": 17,
+            "relative_gap_width": 56,
+            "relative_gap_decimals": 1
           }
         },
         {
@@ -412,10 +537,52 @@
           "locked": false,
           "customization": {
             "background_color": "#161b22",
-            "background_opacity": 66,
+            "background_opacity": 55,
             "text_color": "#f0f6fc",
             "show_border": false,
             "temperature_fahrenheit": false
+          }
+        },
+        {
+          "widget_id": "track_map_widget",
+          "x": 2940,
+          "y": 332,
+          "width": 459,
+          "height": 459,
+          "visible": true,
+          "locked": false,
+          "customization": {
+            "background_color": "#161b22",
+            "background_opacity": 0,
+            "text_color": "#f0f6fc",
+            "show_border": false,
+            "map_color": "#ffffff",
+            "map_outline_color": "#05070a",
+            "player_color": "#ffff00",
+            "same_lap_color": "#e6edf3",
+            "lap_ahead_color": "#ff4d57",
+            "lap_behind_color": "#3b82f6",
+            "marker_size": 23,
+            "show_track_name": false,
+            "keep_updating_map": false,
+            "update_map_only_with_faster_lap": true
+          }
+        },
+        {
+          "widget_id": "weather_widget",
+          "x": 3097,
+          "y": 827,
+          "width": 300,
+          "height": 190,
+          "visible": true,
+          "locked": false,
+          "customization": {
+            "background_color": "#161b22",
+            "background_opacity": 100,
+            "text_color": "#f0f6fc",
+            "show_border": true,
+            "weather_accent_color": "#38bdf8",
+            "show_weather_forecast": true
           }
         },
         {
@@ -462,6 +629,21 @@
             "text_color": "#f0f6fc",
             "show_border": true
           }
+        },
+        {
+          "widget_id": "drs_widget",
+          "x": 3280,
+          "y": 1260,
+          "width": 120,
+          "height": 120,
+          "visible": true,
+          "locked": false,
+          "customization": {
+            "background_color": "#161b22",
+            "background_opacity": 100,
+            "text_color": "#f0f6fc",
+            "show_border": true
+          }
         }
       ]
     },
@@ -482,9 +664,9 @@
           "locked": false,
           "customization": {
             "background_color": "#161b22",
-            "background_opacity": 100,
+            "background_opacity": 49,
             "text_color": "#f0f6fc",
-            "show_border": true,
+            "show_border": false,
             "throttle_line_color": "#2ea043",
             "brake_line_color": "#f85149",
             "line_width": 1,
@@ -516,9 +698,9 @@
           "locked": false,
           "customization": {
             "background_color": "#161b22",
-            "background_opacity": 100,
+            "background_opacity": 46,
             "text_color": "#f0f6fc",
-            "show_border": true,
+            "show_border": false,
             "fuel_bar_color": "#d29922"
           }
         },
@@ -532,11 +714,28 @@
           "locked": false,
           "customization": {
             "background_color": "#161b22",
+            "background_opacity": 49,
+            "text_color": "#f0f6fc",
+            "show_border": false,
+            "positive_delta_color": "#f85149",
+            "negative_delta_color": "#3fb950"
+          }
+        },
+        {
+          "widget_id": "laps_comparison_widget",
+          "x": 26,
+          "y": 486,
+          "width": 520,
+          "height": 78,
+          "visible": true,
+          "locked": false,
+          "customization": {
+            "background_color": "#161b22",
             "background_opacity": 100,
             "text_color": "#f0f6fc",
             "show_border": true,
-            "positive_delta_color": "#f85149",
-            "negative_delta_color": "#3fb950"
+            "best_value_color": "#c05cff",
+            "visible_laps": 5
           }
         },
         {
@@ -549,9 +748,9 @@
           "locked": false,
           "customization": {
             "background_color": "#161b22",
-            "background_opacity": 100,
+            "background_opacity": 78,
             "text_color": "#f0f6fc",
-            "show_border": true,
+            "show_border": false,
             "rpm_low_color": "#20d98b",
             "rpm_mid_color": "#f2c94c",
             "rpm_high_color": "#ff4d57"
@@ -560,14 +759,14 @@
         {
           "widget_id": "standings_widget",
           "x": 0,
-          "y": 0,
-          "width": 590,
-          "height": 281,
+          "y": 5,
+          "width": 584,
+          "height": 76,
           "visible": true,
           "locked": false,
           "customization": {
             "background_color": "#161b22",
-            "background_opacity": 100,
+            "background_opacity": 15,
             "text_color": "#f0f6fc",
             "show_border": true,
             "fastest_lap_color": "#c05cff",
@@ -618,21 +817,79 @@
           "locked": false,
           "customization": {
             "background_color": "#161b22",
-            "background_opacity": 100,
+            "background_opacity": 48,
             "text_color": "#f0f6fc",
             "show_border": true,
             "lap_behind_color": "#287ea8",
             "lap_ahead_color": "#a83d48",
+            "row_even_color": "#1b2027",
+            "row_odd_color": "#202733",
+            "player_row_color": "#19586e",
+            "row_separator_color": "#3e454f",
+            "position_background_color": "#f5f7fa",
+            "position_text_color": "#111318",
+            "driver_text_color": "#e6edf3",
+            "gap_text_color": "#e6edf3",
+            "header_text_color": "#e6edf3",
             "relative_rows_ahead": 3,
-            "relative_rows_behind": 3
+            "relative_rows_behind": 3,
+            "relative_row_height": 34,
+            "relative_position_width": 44,
+            "relative_header_font_size": 19,
+            "relative_position_font_size": 17,
+            "relative_driver_font_size": 17,
+            "relative_gap_font_size": 17,
+            "relative_gap_width": 56,
+            "relative_gap_decimals": 1
           }
         },
         {
           "widget_id": "tyres_damage_widget",
-          "x": 4,
-          "y": 965,
+          "x": 2929,
+          "y": 629,
           "width": 500,
           "height": 420,
+          "visible": true,
+          "locked": false,
+          "customization": {
+            "background_color": "#161b22",
+            "background_opacity": 52,
+            "text_color": "#f0f6fc",
+            "show_border": false,
+            "temperature_fahrenheit": false
+          }
+        },
+        {
+          "widget_id": "track_map_widget",
+          "x": 2927,
+          "y": 112,
+          "width": 513,
+          "height": 513,
+          "visible": true,
+          "locked": false,
+          "customization": {
+            "background_color": "#161b22",
+            "background_opacity": 0,
+            "text_color": "#f0f6fc",
+            "show_border": false,
+            "map_color": "#ffffff",
+            "map_outline_color": "#05070a",
+            "player_color": "#20d98b",
+            "same_lap_color": "#e6edf3",
+            "lap_ahead_color": "#ff4d57",
+            "lap_behind_color": "#3b82f6",
+            "marker_size": 21,
+            "show_track_name": false,
+            "keep_updating_map": true,
+            "update_map_only_with_faster_lap": true
+          }
+        },
+        {
+          "widget_id": "weather_widget",
+          "x": 666,
+          "y": 17,
+          "width": 384,
+          "height": 243,
           "visible": true,
           "locked": false,
           "customization": {
@@ -640,7 +897,8 @@
             "background_opacity": 100,
             "text_color": "#f0f6fc",
             "show_border": true,
-            "temperature_fahrenheit": false
+            "weather_accent_color": "#38bdf8",
+            "show_weather_forecast": true
           }
         },
         {
@@ -660,17 +918,17 @@
         },
         {
           "widget_id": "system_clock_widget",
-          "x": 3160,
-          "y": 40,
+          "x": 0,
+          "y": 1306,
           "width": 240,
           "height": 72,
           "visible": true,
           "locked": false,
           "customization": {
             "background_color": "#161b22",
-            "background_opacity": 100,
+            "background_opacity": 33,
             "text_color": "#f0f6fc",
-            "show_border": true
+            "show_border": false
           }
         },
         {
@@ -683,9 +941,24 @@
           "locked": false,
           "customization": {
             "background_color": "#161b22",
-            "background_opacity": 100,
+            "background_opacity": 47,
             "text_color": "#f0f6fc",
-            "show_border": true
+            "show_border": false
+          }
+        },
+        {
+          "widget_id": "drs_widget",
+          "x": 1196,
+          "y": 981,
+          "width": 120,
+          "height": 120,
+          "visible": true,
+          "locked": false,
+          "customization": {
+            "background_color": "#161b22",
+            "background_opacity": 0,
+            "text_color": "#f0f6fc",
+            "show_border": false
           }
         }
       ]
@@ -699,9 +972,9 @@
       "widgets": [
         {
           "widget_id": "brake_throttle_widget",
-          "x": 1419,
-          "y": 1150,
-          "width": 594,
+          "x": 1400,
+          "y": 1158,
+          "width": 681,
           "height": 192,
           "visible": true,
           "locked": false,
@@ -718,6 +991,7 @@
             "show_throttle": true,
             "show_brake": true,
             "show_gear": true,
+            "show_rpm_leds": true,
             "show_steering": true,
             "show_speed": true,
             "graph_width": 250,
@@ -725,16 +999,23 @@
             "throttle_bar_width": 25,
             "brake_width": 50,
             "brake_bar_width": 18,
-            "gear_size": 100,
-            "steering_size": 100,
+            "gear_size": 90,
+            "rpm_led_size": 28,
+            "rpm_led_spacing": 31,
+            "rpm_led_height": 20,
+            "rpm_led_margin": 16,
+            "steering_size": 90,
             "speed_width": 133,
-            "speed_font_size": 25
+            "speed_font_size": 25,
+            "rpm_low_color": "#20d98b",
+            "rpm_mid_color": "#f2c94c",
+            "rpm_high_color": "#ff4d57"
           }
         },
         {
           "widget_id": "fuel_widget",
-          "x": 3100,
-          "y": 40,
+          "x": 1096,
+          "y": 1191,
           "width": 300,
           "height": 140,
           "visible": true,
@@ -765,6 +1046,23 @@
           }
         },
         {
+          "widget_id": "laps_comparison_widget",
+          "x": 34,
+          "y": 484,
+          "width": 520,
+          "height": 78,
+          "visible": true,
+          "locked": false,
+          "customization": {
+            "background_color": "#161b22",
+            "background_opacity": 100,
+            "text_color": "#f0f6fc",
+            "show_border": true,
+            "best_value_color": "#c05cff",
+            "visible_laps": 5
+          }
+        },
+        {
           "widget_id": "gear_rpm_widget",
           "x": 1505,
           "y": 1230,
@@ -784,10 +1082,10 @@
         },
         {
           "widget_id": "standings_widget",
-          "x": 9,
-          "y": 27,
-          "width": 620,
-          "height": 481,
+          "x": 7,
+          "y": 9,
+          "width": 631,
+          "height": 462,
           "visible": true,
           "locked": false,
           "customization": {
@@ -812,7 +1110,7 @@
             "column_width_driver": 152,
             "item_scale_driver": 100,
             "column_width_tyre": 0,
-            "item_scale_tyre": 100,
+            "item_scale_tyre": 70,
             "column_width_team": 0,
             "item_scale_team": 100,
             "column_width_gap": 65,
@@ -821,13 +1119,13 @@
             "item_scale_fastest": 100,
             "column_width_last": 65,
             "item_scale_last": 100,
-            "column_width_lap_delta_0": 40,
+            "column_width_lap_delta_0": 43,
             "item_scale_lap_delta_0": 100,
-            "column_width_lap_delta_1": 40,
+            "column_width_lap_delta_1": 43,
             "item_scale_lap_delta_1": 100,
-            "column_width_lap_delta_2": 40,
+            "column_width_lap_delta_2": 43,
             "item_scale_lap_delta_2": 100,
-            "column_width_pit_stop": 40,
+            "column_width_pit_stop": 69,
             "item_scale_pit_stop": 100,
             "column_width_penalty": 40,
             "item_scale_penalty": 100
@@ -835,8 +1133,8 @@
         },
         {
           "widget_id": "relatives_widget",
-          "x": 2020,
-          "y": 1115,
+          "x": 2104,
+          "y": 1159,
           "width": 260,
           "height": 260,
           "visible": true,
@@ -865,15 +1163,57 @@
             "relative_position_font_size": 17,
             "relative_driver_font_size": 18,
             "relative_gap_font_size": 17,
-            "relative_gap_width": 56
+            "relative_gap_width": 56,
+            "relative_gap_decimals": 1
           }
         },
         {
           "widget_id": "tyres_damage_widget",
-          "x": 2900,
-          "y": 980,
-          "width": 500,
-          "height": 420,
+          "x": 2670,
+          "y": 1207,
+          "width": 246,
+          "height": 207,
+          "visible": true,
+          "locked": false,
+          "customization": {
+            "background_color": "#161b22",
+            "background_opacity": 44,
+            "text_color": "#f0f6fc",
+            "show_border": false,
+            "temperature_fahrenheit": false
+          }
+        },
+        {
+          "widget_id": "track_map_widget",
+          "x": 2804,
+          "y": 0,
+          "width": 636,
+          "height": 636,
+          "visible": true,
+          "locked": false,
+          "customization": {
+            "background_color": "#161b22",
+            "background_opacity": 0,
+            "text_color": "#f0f6fc",
+            "show_border": false,
+            "map_color": "#e6edf3",
+            "map_outline_color": "#05070a",
+            "player_color": "#20d98b",
+            "same_lap_color": "#e6edf3",
+            "lap_ahead_color": "#ff4d57",
+            "lap_behind_color": "#3b82f6",
+            "marker_size": 24,
+            "show_track_name": false,
+            "keep_updating_map": true,
+            "update_map_only_with_faster_lap": true
+          }
+        },
+        {
+          "widget_id": "weather_widget",
+          "x": 2963,
+          "y": 619,
+          "width": 300,
+          "height": 190,
           "visible": true,
           "locked": false,
           "customization": {
@@ -881,7 +1221,8 @@
             "background_opacity": 100,
             "text_color": "#f0f6fc",
             "show_border": true,
-            "temperature_fahrenheit": false
+            "weather_accent_color": "#38bdf8",
+            "show_weather_forecast": true
           }
         },
         {
@@ -927,6 +1268,21 @@
             "background_opacity": 100,
             "text_color": "#f0f6fc",
             "show_border": true
+          }
+        },
+        {
+          "widget_id": "drs_widget",
+          "x": 1650,
+          "y": 720,
+          "width": 120,
+          "height": 120,
+          "visible": true,
+          "locked": false,
+          "customization": {
+            "background_color": "#161b22",
+            "background_opacity": 18,
+            "text_color": "#f0f6fc",
+            "show_border": false
           }
         }
       ]

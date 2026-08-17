@@ -53,7 +53,7 @@ class BrakeThrottleWidgetTest(unittest.TestCase):
         self.assertEqual(widget.brake_bar.value(), 28)
         self.assertEqual(widget.throttle_value.text(), "73%")
         self.assertEqual(widget.brake_value.text(), "28%")
-        self.assertEqual(widget.gear_value.text(), "4")
+        self.assertEqual(widget.gear_value.gear, 4)
         self.assertFalse(widget.steering_icon.pixmap().isNull())
 
         widget.resize(430, 150)

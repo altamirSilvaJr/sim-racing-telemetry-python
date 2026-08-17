@@ -5,7 +5,10 @@ from __future__ import annotations
 from dataclasses import dataclass
 import ctypes
 from ctypes import wintypes
+import logging
+import os
 import sys
+import time
 
 from telemetry.adapters.lmu.structures import (
     SharedMemoryLayout,
@@ -17,6 +20,7 @@ LMU_DATA_MAPPING = "LMU_Data"
 LMU_DATA_EVENT = "LMU_Data_Event"
 LMU_LOCK_MAPPING = "LMU_SharedMemoryLockData"
 LMU_LOCK_EVENT = "LMU_SharedMemoryLockEvent"
+LOGGER = logging.getLogger(__name__)
 
 FILE_MAP_READ = 0x0004
 FILE_MAP_ALL_ACCESS = 0xF001F
@@ -24,6 +28,9 @@ SYNCHRONIZE = 0x00100000
 EVENT_MODIFY_STATE = 0x0002
 WAIT_OBJECT_0 = 0
 WAIT_TIMEOUT = 258
+TYRE_TEMPERATURE_DIAGNOSTIC_ENV = "LMU_TYRE_TEMP_DIAGNOSTIC"
+TYRE_TEMPERATURE_DIAGNOSTIC_INTERVAL_ENV = "LMU_TYRE_TEMP_DIAGNOSTIC_INTERVAL"
+DEFAULT_TYRE_TEMPERATURE_DIAGNOSTIC_INTERVAL = 1.0
 
 
 @dataclass(frozen=True, slots=True)
@@ -35,6 +42,10 @@ class LmuScoringEntrySnapshot:
     overall_position: int
     total_laps: int
     lap_distance: float
+    time_into_lap: float
+    estimated_lap_time: float
+    world_x: float
+    world_y: float
     best_lap_time: float
     last_lap_time: float
     time_behind_leader: float
@@ -59,9 +70,11 @@ class LmuSharedMemorySnapshot:
     engine_rpm: float
     engine_max_rpm: float
     player_name: str
+    track_name: str
     elapsed_time: float
     lap_start_time: float
     current_sector: int
+    lap_invalidated: bool
     delta_to_best: float
     last_lap_time: float
     best_lap_time: float
@@ -89,6 +102,17 @@ class LmuSharedMemorySnapshot:
     session_elapsed: float
     session_end: float
     session_max_laps: int
+    raining: float = 0.0
+    ambient_temp_c: float = 0.0
+    track_temp_c: float = 0.0
+    wind_x: float = 0.0
+    wind_y: float = 0.0
+    wind_z: float = 0.0
+    min_path_wetness: float = 0.0
+    max_path_wetness: float = 0.0
+    avg_path_wetness: float = 0.0
+    cloud_coverage: int = 0
+    track_grip_level: int = 0
     session_time_remaining: float = 0.0
     strategy_fuel_per_lap_litres: float | None = None
     history_personal_best_sectors: tuple[float, float, float] | None = None
@@ -119,6 +143,7 @@ class LmuSharedMemoryReader:
         self._lock_event_handle = None
         self._mapping_address = None
         self._lock_address = None
+        self._last_tyre_temperature_diagnostic_at = 0.0
 
     def open(self) -> None:
         if self.is_open:
@@ -206,6 +231,7 @@ class LmuSharedMemoryReader:
                 elapsed_time = 0.0
                 lap_start_time = 0.0
                 current_sector = 0
+                lap_invalidated = False
                 delta_to_best = 0.0
                 tyre_temperatures_c = (0.0, 0.0, 0.0, 0.0)
                 tyre_optimal_temperatures_c = (0.0, 0.0, 0.0, 0.0)
@@ -236,8 +262,10 @@ class LmuSharedMemoryReader:
                 elapsed_time = float(player.mElapsedTime)
                 lap_start_time = float(player.mLapStartET)
                 current_sector = int(player.mCurrentSector & 0x7FFFFFFF)
+                lap_invalidated = bool(player.mLapInvalidated)
                 delta_to_best = float(player.mDeltaBest)
                 wheels = tuple(player.mWheel)
+                self._log_tyre_temperature_channels(wheels)
                 tyre_temperatures_c = tuple(
                     self._wheel_temperature_c(wheel)
                     for wheel in wheels
@@ -308,9 +336,11 @@ class LmuSharedMemoryReader:
                 engine_rpm=engine_rpm,
                 engine_max_rpm=engine_max_rpm,
                 player_name=self._decode(scoring.mPlayerName),
+                track_name=self._decode(scoring.mTrackName),
                 elapsed_time=elapsed_time,
                 lap_start_time=lap_start_time,
                 current_sector=current_sector,
+                lap_invalidated=lap_invalidated,
                 delta_to_best=delta_to_best,
                 last_lap_time=last_lap_time,
                 best_lap_time=best_lap_time,
@@ -340,6 +370,17 @@ class LmuSharedMemoryReader:
                 session_elapsed=float(scoring.mCurrentET),
                 session_end=float(scoring.mEndET),
                 session_max_laps=int(scoring.mMaxLaps),
+                raining=float(scoring.mRaining),
+                ambient_temp_c=float(scoring.mAmbientTemp),
+                track_temp_c=float(scoring.mTrackTemp),
+                wind_x=float(scoring.mWind.x),
+                wind_y=float(scoring.mWind.y),
+                wind_z=float(scoring.mWind.z),
+                min_path_wetness=float(scoring.mMinPathWetness),
+                max_path_wetness=float(scoring.mMaxPathWetness),
+                avg_path_wetness=float(scoring.mAvgPathWetness),
+                cloud_coverage=int(scoring.mCloudCoverage),
+                track_grip_level=int(scoring.mTrackGripLevel),
                 session_time_remaining=float(scoring.mSessionTimeRemaining),
             )
         finally:
@@ -359,20 +400,136 @@ class LmuSharedMemoryReader:
 
     @classmethod
     def _wheel_temperature_c(cls, wheel) -> float:
-        carcass_temperature = cls._kelvin_to_celsius(
-            float(wheel.mTireCarcassTemperature)
-        )
-        if carcass_temperature > 0:
-            return carcass_temperature
-
         samples = [
+            cls._kelvin_to_celsius(float(value))
+            for value in wheel.mTireInnerLayerTemperature
+            if float(value) > 0
+        ]
+        if samples:
+            return sum(samples) / len(samples)
+
+        surface_samples = [
             cls._kelvin_to_celsius(float(value))
             for value in wheel.mTemperature
             if float(value) > 0
         ]
+        if surface_samples:
+            return sum(surface_samples) / len(surface_samples)
+
+        return cls._kelvin_to_celsius(float(wheel.mTireCarcassTemperature))
+
+    def _log_tyre_temperature_channels(self, wheels) -> None:
+        if os.environ.get(TYRE_TEMPERATURE_DIAGNOSTIC_ENV) != "1":
+            return
+
+        interval = self._tyre_temperature_diagnostic_interval()
+        now = time.monotonic()
+        if now - self._last_tyre_temperature_diagnostic_at < interval:
+            return
+        self._last_tyre_temperature_diagnostic_at = now
+
+        if not wheels:
+            return
+        LOGGER.info(
+            "LMU tyre temperature diagnostic:\n%s",
+            "\n\n".join(
+                self._format_wheel_temperature_channels(index, wheel)
+                for index, wheel in enumerate(wheels)
+            ),
+        )
+
+    @staticmethod
+    def _tyre_temperature_diagnostic_interval() -> float:
+        raw_value = os.environ.get(TYRE_TEMPERATURE_DIAGNOSTIC_INTERVAL_ENV)
+        if raw_value is None:
+            return DEFAULT_TYRE_TEMPERATURE_DIAGNOSTIC_INTERVAL
+        try:
+            return max(0.1, float(raw_value))
+        except ValueError:
+            return DEFAULT_TYRE_TEMPERATURE_DIAGNOSTIC_INTERVAL
+
+    @classmethod
+    def _format_wheel_temperature_channels(cls, index: int, wheel) -> str:
+        surface_raw = cls._raw_temperature_values(wheel.mTemperature)
+        surface_values = cls._temperature_values_c(wheel.mTemperature)
+        inner_raw = cls._raw_temperature_values(wheel.mTireInnerLayerTemperature)
+        inner_values = cls._temperature_values_c(wheel.mTireInnerLayerTemperature)
+        surface_average = cls._average_positive(surface_values)
+        inner_average = cls._average_positive(inner_values)
+        total_average = cls._average_temperature(
+            (surface_average, inner_average)
+        )
+        carcass_raw = float(wheel.mTireCarcassTemperature)
+        carcass = cls._kelvin_to_celsius(float(wheel.mTireCarcassTemperature))
+        brake_raw = float(wheel.mBrakeTemp)
+        brake = cls._kelvin_to_celsius(float(wheel.mBrakeTemp))
+        selected = cls._wheel_temperature_c(wheel)
+        return (
+            f"wheel[{index}]\n"
+            f"mWheelYLocation={float(wheel.mWheelYLocation):.3f}\n"
+            f"selected={selected:.1f}C\n"
+            f"mTemperatureRaw=[{cls._format_raw_values(surface_raw)}]\n"
+            f"mTemperature=[{cls._format_temperature_values(surface_values)}]\n"
+            f"mTemperatureCenter={cls._center_temperature(surface_values):.1f}C\n"
+            f"mTemperatureMax={cls._max_temperature(surface_values):.1f}C\n"
+            f"mTemperatureMedium={surface_average:.1f}C\n"
+            f"mTireCarcassTemperatureRaw={carcass_raw:.3f}\n"
+            f"mTireCarcassTemperature={carcass:.1f}C\n"
+            f"mTireInnerLayerTemperatureRaw=[{cls._format_raw_values(inner_raw)}]\n"
+            "mTireInnerLayerTemperature="
+            f"[{cls._format_temperature_values(inner_values)}]\n"
+            "mTireInnerLayerTemperatureCenter="
+            f"{cls._center_temperature(inner_values):.1f}C\n"
+            "mTireInnerLayerTemperatureMax="
+            f"{cls._max_temperature(inner_values):.1f}C\n"
+            f"mTireInnerLayerTemperatureMedium={inner_average:.1f}C\n"
+            f"TotalMedium={total_average:.1f}C\n"
+            f"mBrakeTempRaw={brake_raw:.3f}\n"
+            f"mBrakeTemp={brake:.1f}C"
+        )
+
+    @staticmethod
+    def _raw_temperature_values(values) -> tuple[float, ...]:
+        return tuple(float(value) for value in values)
+
+    @classmethod
+    def _temperature_values_c(cls, values) -> tuple[float, ...]:
+        return tuple(cls._kelvin_to_celsius(float(value)) for value in values)
+
+    @staticmethod
+    def _format_raw_values(values: tuple[float, ...]) -> str:
+        return ", ".join(f"{value:.3f}" for value in values)
+
+    @staticmethod
+    def _format_temperature_values(values: tuple[float, ...]) -> str:
+        return ", ".join(f"{value:.1f}C" for value in values)
+
+    @staticmethod
+    def _average_temperature(values: tuple[float, ...]) -> float:
+        samples = tuple(value for value in values if value > 0)
         if not samples:
             return 0.0
         return sum(samples) / len(samples)
+
+    @staticmethod
+    def _average_positive(values: tuple[float, ...]) -> float:
+        samples = tuple(value for value in values if value > 0)
+        if not samples:
+            return 0.0
+        return sum(samples) / len(samples)
+
+    @staticmethod
+    def _center_temperature(values: tuple[float, ...]) -> float:
+        if len(values) < 2:
+            return 0.0
+        return values[1]
+
+    @staticmethod
+    def _max_temperature(values: tuple[float, ...]) -> float:
+        samples = tuple(value for value in values if value > 0)
+        if not samples:
+            return 0.0
+        return max(samples)
 
     @classmethod
     def _wheel_optimal_temperature_c(cls, wheel) -> float:
@@ -423,6 +580,12 @@ class LmuSharedMemoryReader:
                     overall_position=int(vehicle.mPlace),
                     total_laps=int(vehicle.mTotalLaps),
                     lap_distance=float(vehicle.mLapDist),
+                    time_into_lap=self._valid_time(vehicle.mTimeIntoLap),
+                    estimated_lap_time=self._valid_time(
+                        vehicle.mEstimatedLapTime
+                    ),
+                    world_x=float(vehicle.mPos.x),
+                    world_y=float(vehicle.mPos.z),
                     best_lap_time=self._valid_time(vehicle.mBestLapTime),
                     last_lap_time=self._valid_time(vehicle.mLastLapTime),
                     time_behind_leader=self._valid_time(

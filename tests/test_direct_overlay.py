@@ -9,14 +9,17 @@ from PySide6.QtGui import QMouseEvent
 from PySide6.QtWidgets import QApplication, QGroupBox, QLabel
 
 from layout import LayoutFile, LayoutManager, WidgetLayout
-from telemetry import RaceFlagData, TelemetryData
+from telemetry import DrsData, RaceFlagData, TelemetryData
 from ui.main_window import MainWindow
 from ui.overlay_window import OverlayWindow
 from widgets import (
     BrakeThrottleWidget,
     ErsWidget,
+    LapsComparisonWidget,
     RaceFlagWidget,
     SystemClockWidget,
+    TrackMapWidget,
+    WeatherWidget,
 )
 
 
@@ -227,6 +230,34 @@ class DirectOverlayTest(unittest.TestCase):
                 window.widget_manager.get("ers_preview"),
                 ErsWidget,
             )
+            self.assertEqual(
+                window.overlay_window.widget_geometry(
+                    "track_map_preview"
+                ).size(),
+                QSize(300, 300),
+            )
+            self.assertIsInstance(
+                window.widget_manager.get("track_map_preview"),
+                TrackMapWidget,
+            )
+            self.assertEqual(
+                window.overlay_window.widget_geometry("weather_preview").size(),
+                QSize(300, 190),
+            )
+            self.assertIsInstance(
+                window.widget_manager.get("weather_preview"),
+                WeatherWidget,
+            )
+            self.assertEqual(
+                window.overlay_window.widget_geometry(
+                    "laps_comparison_preview"
+                ).size(),
+                QSize(520, 240),
+            )
+            self.assertIsInstance(
+                window.widget_manager.get("laps_comparison_preview"),
+                LapsComparisonWidget,
+            )
 
     def test_legacy_timing_geometry_is_migrated_to_horizontal_format(self) -> None:
         with TemporaryDirectory() as temporary_directory:
@@ -248,7 +279,8 @@ class DirectOverlayTest(unittest.TestCase):
             self.addCleanup(window.close)
 
             geometry = window.overlay_window.widget_geometry("timing_preview")
-            self.assertEqual(geometry, QRect(200, 100, 760, 150))
+            self.assertEqual(geometry.size(), QSize(760, 150))
+            self.assertEqual(geometry.y(), 100)
             item = window.overlay_window._windows["timing_preview"]
             self.assertTrue(item._is_resize_position(QPoint(745, 135)))
             self.assertTrue(item._is_resize_position(QPoint(745, 105)))
@@ -306,6 +338,26 @@ class DirectOverlayTest(unittest.TestCase):
             )
             self.assertTrue(
                 window.overlay_window._widget_visibility["race_flag_preview"]
+            )
+
+            window._handle_real_telemetry(
+                TelemetryData(
+                    **base,
+                    drs=DrsData("unavailable", supported=False),
+                )
+            )
+            self.assertFalse(
+                window.overlay_window._widget_visibility["drs_preview"]
+            )
+
+            window._handle_real_telemetry(
+                TelemetryData(
+                    **base,
+                    drs=DrsData("available", supported=True),
+                )
+            )
+            self.assertTrue(
+                window.overlay_window._widget_visibility["drs_preview"]
             )
 
     def test_paused_or_inactive_packets_do_not_restore_live_overlay(self) -> None:

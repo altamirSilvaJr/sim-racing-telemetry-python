@@ -1,9 +1,11 @@
 from __future__ import annotations
 
+import math
 import threading
 import unittest
 
 from telemetry.adapters.iracing import (
+    IRacingStandingDriverSnapshot,
     IRacingSnapshot,
     IRacingTelemetryAdapter,
     IRacingTelemetrySource,
@@ -62,8 +64,132 @@ class IRacingAdapterTest(unittest.TestCase):
         self.assertEqual(telemetry.brake, 0.0)
         self.assertTrue(telemetry.session_active)
 
+    def test_practice_standings_are_sorted_by_best_lap(self) -> None:
+        telemetry = IRacingTelemetryAdapter().convert(
+            IRacingSnapshot(
+                throttle=0.0,
+                brake=0.0,
+                session_active=True,
+                session_name="PRACTICE",
+                drivers=(
+                    IRacingStandingDriverSnapshot(
+                        0,
+                        "Physical Leader",
+                        "A",
+                        1,
+                        "GT3",
+                        1,
+                        1,
+                        3,
+                        2,
+                        0.0,
+                        92.0,
+                        92.0,
+                    ),
+                    IRacingStandingDriverSnapshot(
+                        1,
+                        "Fastest Driver",
+                        "B",
+                        1,
+                        "GT3",
+                        2,
+                        2,
+                        3,
+                        2,
+                        0.0,
+                        90.0,
+                        91.0,
+                    ),
+                    IRacingStandingDriverSnapshot(
+                        2,
+                        "No Time",
+                        "C",
+                        1,
+                        "GT3",
+                        3,
+                        3,
+                        3,
+                        2,
+                        0.0,
+                        0.0,
+                        0.0,
+                    ),
+                ),
+            )
+        )
+
+        self.assertEqual(
+            [entry.driver_name for entry in telemetry.standings.entries],
+            ["Fastest Driver", "Physical Leader", "No Time"],
+        )
+        self.assertEqual(
+            [entry.position for entry in telemetry.standings.entries],
+            [1, 2, 3],
+        )
+
+    def test_adapter_maps_drs_status(self) -> None:
+        adapter = IRacingTelemetryAdapter()
+
+        unavailable = adapter.convert(
+            IRacingSnapshot(0.0, 0.0, True, drs_status=0)
+        )
+        next_zone = adapter.convert(
+            IRacingSnapshot(0.0, 0.0, True, drs_status=1)
+        )
+        available = adapter.convert(
+            IRacingSnapshot(0.0, 0.0, True, drs_status=2)
+        )
+        active = adapter.convert(
+            IRacingSnapshot(0.0, 0.0, True, drs_status=3)
+        )
+
+        self.assertEqual(unavailable.drs.state, "unavailable")
+        self.assertEqual(next_zone.drs.state, "unavailable")
+        self.assertEqual(available.drs.state, "available")
+        self.assertEqual(active.drs.state, "active")
+
+        unsupported = adapter.convert(
+            IRacingSnapshot(
+                0.0,
+                0.0,
+                True,
+                drs_status=0,
+                drs_supported=False,
+            )
+        )
+        self.assertFalse(unsupported.drs.supported)
+        self.assertFalse(unsupported.drs.available)
+
+    def test_declared_wet_does_not_force_wet_weather_condition(self) -> None:
+        telemetry = IRacingTelemetryAdapter().convert(
+            IRacingSnapshot(
+                0.0,
+                0.0,
+                True,
+                precipitation_percent=0.0,
+                track_wetness_percent=0.0,
+                declared_wet=True,
+                weather_condition="clear",
+            )
+        )
+
+        self.assertEqual(telemetry.weather.condition, "clear")
+        self.assertTrue(telemetry.weather.declared_wet)
+
+    def test_source_maps_iracing_track_wetness_enum(self) -> None:
+        sdk = FakeIRSDK()
+        sdk.frozen = True
+        sdk.values["TrackWetness"] = 1
+
+        self.assertEqual(IRacingTelemetrySource._track_wetness_percent(sdk), 0.0)
+
+        sdk.values["TrackWetness"] = 4
+
+        self.assertEqual(IRacingTelemetrySource._track_wetness_percent(sdk), 25.0)
+
     def test_source_reads_frozen_sdk_buffer(self) -> None:
         sdk = FakeIRSDK()
+        sdk.values["DRS_Status"] = 3
         source = IRacingTelemetrySource(lambda telemetry: None)
         source._sdk = sdk
 
@@ -72,7 +198,49 @@ class IRacingAdapterTest(unittest.TestCase):
         self.assertEqual(snapshot.throttle, 0.72)
         self.assertEqual(snapshot.brake, 0.18)
         self.assertTrue(snapshot.session_active)
+        self.assertEqual(snapshot.drs_status, 3)
+        self.assertTrue(snapshot.drs_supported)
         self.assertFalse(sdk.frozen)
+
+    def test_source_marks_drs_unsupported_when_variable_is_absent(self) -> None:
+        sdk = FakeIRSDK()
+        source = IRacingTelemetrySource(lambda telemetry: None)
+        source._sdk = sdk
+
+        snapshot = source._read_snapshot()
+
+        self.assertEqual(snapshot.drs_status, 0)
+        self.assertFalse(snapshot.drs_supported)
+
+    def test_source_normalizes_tyre_compound_names(self) -> None:
+        self.assertEqual(
+            IRacingTelemetrySource._compound_abbreviation("Hard"),
+            "H",
+        )
+        self.assertEqual(
+            IRacingTelemetrySource._compound_abbreviation("Medium"),
+            "M",
+        )
+        self.assertEqual(
+            IRacingTelemetrySource._compound_abbreviation("Soft"),
+            "S",
+        )
+        self.assertEqual(
+            IRacingTelemetrySource._compound_abbreviation("Intermediate"),
+            "I",
+        )
+        self.assertEqual(
+            IRacingTelemetrySource._compound_abbreviation("Wet"),
+            "W",
+        )
+        self.assertEqual(
+            IRacingTelemetrySource._compound_abbreviation("Qualifying"),
+            "Q",
+        )
+        self.assertEqual(
+            IRacingTelemetrySource._compound_abbreviation("All-Purpose"),
+            "A",
+        )
 
     def test_source_publishes_normalized_snapshots(self) -> None:
         received = []
@@ -115,11 +283,49 @@ class IRacingAdapterTest(unittest.TestCase):
                 "LapDeltaToSessionBestLap": -0.25,
                 "LapDistPct": 0.45,
                 "Gear": 4,
+                "RPM": 7200.0,
+                "ShiftIndicatorPct": 0.75,
                 "SteeringWheelAngle": 1.2,
                 "SteeringWheelAngleMax": 2.4,
                 "Speed": 50.0,
                 "FuelLevel": 42.0,
                 "FuelLevelPct": 0.60,
+                "AirTemp": 22.0,
+                "TrackTempCrew": 34.0,
+                "TrackWetness": 0.15,
+                "WindVel": 5.0,
+                "WindDir": math.pi / 2,
+                "RelativeHumidity": 0.62,
+                "FogLevel": 0.1,
+                "Precipitation": 0.35,
+                "Skies": "Mostly Cloudy",
+                "WeatherDeclaredWet": True,
+                "Lat": 0.7226399717184033,
+                "Lon": -1.529684374568977,
+                "LFtempCL": 82.0,
+                "LFtempCM": 84.0,
+                "LFtempCR": 86.0,
+                "RFtempCL": 88.0,
+                "RFtempCM": 90.0,
+                "RFtempCR": 92.0,
+                "LRtempCL": 76.0,
+                "LRtempCM": 78.0,
+                "LRtempCR": 80.0,
+                "RRtempCL": 79.0,
+                "RRtempCM": 81.0,
+                "RRtempCR": 83.0,
+                "LFwearL": 0.91,
+                "LFwearM": 0.92,
+                "LFwearR": 0.93,
+                "RFwearL": 0.88,
+                "RFwearM": 0.89,
+                "RFwearR": 0.90,
+                "LRwearL": 95.0,
+                "LRwearM": 96.0,
+                "LRwearR": 97.0,
+                "RRwearL": 0.84,
+                "RRwearM": 0.85,
+                "RRwearR": 0.86,
                 "SplitTimeInfo": {
                     "Sectors": [
                         {"SectorNum": 0, "SectorStartPct": 0.0},
@@ -127,7 +333,12 @@ class IRacingAdapterTest(unittest.TestCase):
                         {"SectorNum": 2, "SectorStartPct": 0.70},
                     ]
                 },
-                "WeekendInfo": {"SubSessionID": 456},
+                "WeekendInfo": {
+                    "SubSessionID": 456,
+                    "TrackDisplayName": "Sebring International Raceway",
+                    "TrackConfigName": "International",
+                    "TrackLength": "6.02 km",
+                },
                 "SessionInfo": {
                     "Sessions": [
                         {
@@ -140,6 +351,11 @@ class IRacingAdapterTest(unittest.TestCase):
                 },
                 "DriverInfo": {
                     "DriverCarIdx": 1,
+                    "DriverTires": [
+                        {"TireIndex": 0, "TireCompoundType": "Hard"},
+                        {"TireIndex": 1, "TireCompoundType": "Medium"},
+                        {"TireIndex": 2, "TireCompoundType": "Wet"},
+                    ],
                     "Drivers": [
                         {
                             "CarIdx": 0,
@@ -173,6 +389,7 @@ class IRacingAdapterTest(unittest.TestCase):
                 "CarIdxF2Time": [0.0, 2.5, 0.0],
                 "CarIdxBestLapTime": [89.5, 90.0, 82.0],
                 "CarIdxLastLapTime": [90.0, 91.0, 83.0],
+                "CarIdxTireCompound": [0, 1, 2],
             }
         )
         source = IRacingTelemetrySource(lambda telemetry: None)
@@ -192,17 +409,55 @@ class IRacingAdapterTest(unittest.TestCase):
             ["Leader Driver", "Player Driver"],
         )
         self.assertAlmostEqual(standings.entries[1].gap_to_ahead, 2.5)
+        self.assertEqual(
+            [entry.tyre_compound for entry in standings.entries],
+            ["H", "M"],
+        )
         self.assertTrue(standings.entries[1].is_player)
         self.assertEqual(telemetry.current_lap_time, 42.5)
         self.assertEqual(telemetry.best_lap_time, 89.5)
-        self.assertEqual(telemetry.previous_lap_time, 90.0)
+        self.assertEqual(telemetry.previous_lap_time, 91.0)
+        self.assertEqual(telemetry.previous_lap_number, 4)
+        self.assertEqual(snapshot.player_completed_laps, 4)
         self.assertEqual(telemetry.gear, 4)
+        self.assertEqual(telemetry.engine_rpm, 7200)
+        self.assertEqual(telemetry.rpm_warning_percent, 75)
         self.assertEqual(telemetry.steering, 0.5)
         self.assertAlmostEqual(telemetry.steering_angle_degrees, 68.7549, places=4)
         self.assertEqual(telemetry.speed_kph, 180)
         self.assertEqual(telemetry.fuel_remaining, 42.0)
         self.assertEqual(telemetry.fuel_capacity, 70.0)
         self.assertEqual(telemetry.fuel_unit, "L")
+        self.assertEqual(telemetry.weather.condition, "light_rain")
+        self.assertEqual(telemetry.weather.air_temp_c, 22.0)
+        self.assertEqual(telemetry.weather.track_temp_c, 34.0)
+        self.assertEqual(telemetry.weather.track_wetness_percent, 15.0)
+        self.assertEqual(telemetry.weather.precipitation_percent, 35.0)
+        self.assertEqual(telemetry.weather.wind_speed_mps, 5.0)
+        self.assertEqual(telemetry.weather.wind_direction_degrees, 90.0)
+        self.assertTrue(telemetry.weather.declared_wet)
+        self.assertEqual(telemetry.car_condition.vehicle_style, "touring")
+        self.assertEqual(
+            tuple(tyre.temperature_c for tyre in telemetry.car_condition.tyres),
+            (84.0, 90.0, 78.0, 81.0),
+        )
+        self.assertEqual(
+            tuple(round(tyre.wear_percent, 1) for tyre in telemetry.car_condition.tyres),
+            (92.0, 89.0, 96.0, 85.0),
+        )
+        self.assertEqual(telemetry.track_map.game, "iracing")
+        self.assertEqual(
+            telemetry.track_map.track_name,
+            "Sebring International Raceway - International",
+        )
+        self.assertEqual(telemetry.track_map.session_id, 45600)
+        self.assertAlmostEqual(telemetry.track_map.track_length, 6020.0)
+        self.assertEqual(len(telemetry.track_map.vehicles), 3)
+        player_marker = next(
+            vehicle for vehicle in telemetry.track_map.vehicles if vehicle.is_player
+        )
+        self.assertTrue(player_marker.has_world_position)
+        self.assertAlmostEqual(player_marker.lap_distance, 2709.0)
         self.assertEqual(snapshot.sector_boundaries, (0.30, 0.70))
         self.assertEqual(len(snapshot.relative_drivers), 3)
         relatives = telemetry.relatives.entries
@@ -231,6 +486,79 @@ class IRacingAdapterTest(unittest.TestCase):
         self.assertEqual(snapshot.drivers, ())
         self.assertEqual(snapshot.session_identity, (0, 1))
         self.assertFalse(sdk.frozen)
+
+    def test_source_integrates_player_track_position_without_gps(self) -> None:
+        sdk = FakeIRSDK()
+        sdk.values.update(
+            {
+                "PlayerCarIdx": 0,
+                "SessionNum": 0,
+                "SessionTime": 10.0,
+                "Lap": 1,
+                "LapDistPct": 0.10,
+                "WeekendInfo": {
+                    "SubSessionID": 777,
+                    "TrackDisplayName": "Oulton Park",
+                    "TrackConfigName": "International",
+                    "TrackLength": "4.33 km",
+                },
+                "SessionInfo": {
+                    "Sessions": [
+                        {
+                            "SessionNum": 0,
+                            "SessionType": "Practice",
+                            "SessionLaps": "unlimited",
+                            "ResultsPositions": [],
+                        }
+                    ]
+                },
+                "DriverInfo": {
+                    "DriverCarIdx": 0,
+                    "Drivers": [
+                        {
+                            "CarIdx": 0,
+                            "UserName": "Player Driver",
+                            "CarClassID": 30,
+                            "CarClassShortName": "SFL",
+                        }
+                    ],
+                },
+                "CarIdxPosition": [1],
+                "CarIdxClassPosition": [1],
+                "CarIdxLap": [1],
+                "CarIdxLapCompleted": [0],
+                "CarIdxLapDistPct": [0.10],
+                "Speed": 20.0,
+                "YawNorth": 0.0,
+            }
+        )
+        source = IRacingTelemetrySource(lambda telemetry: None)
+        source._sdk = sdk
+
+        first = source._read_snapshot()
+        sdk.values["SessionTime"] = 10.5
+        sdk.values["LapDistPct"] = 0.12
+        sdk.values["CarIdxLapDistPct"] = [0.12]
+        second = source._read_snapshot()
+        sdk.values["SessionTime"] = 11.0
+        sdk.values["LapDistPct"] = 0.14
+        sdk.values["CarIdxLapDistPct"] = [0.14]
+        sdk.values["YawNorth"] = math.pi / 2
+        third = source._read_snapshot()
+
+        telemetry = IRacingTelemetryAdapter().convert(third)
+        player_marker = next(
+            vehicle for vehicle in telemetry.track_map.vehicles if vehicle.is_player
+        )
+
+        self.assertEqual(first.player_world_x, 0.0)
+        self.assertEqual(first.player_world_y, 0.0)
+        self.assertAlmostEqual(second.player_world_x, 0.0, places=4)
+        self.assertAlmostEqual(second.player_world_y, 10.0)
+        self.assertAlmostEqual(third.player_world_x, 10.0)
+        self.assertAlmostEqual(third.player_world_y, 10.0)
+        self.assertTrue(player_marker.has_world_position)
+        self.assertEqual(telemetry.track_map.track_name, "Oulton Park - International")
 
     def test_source_reconnects_after_transient_session_read_failure(self) -> None:
         class FlakyIRSDK(FakeIRSDK):

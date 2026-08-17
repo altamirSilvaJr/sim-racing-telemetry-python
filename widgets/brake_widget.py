@@ -8,8 +8,8 @@ from typing import Any
 
 import numpy as np
 import pyqtgraph as pg
-from PySide6.QtCore import QRectF, Qt
-from PySide6.QtGui import QPainter, QPixmap, QResizeEvent
+from PySide6.QtCore import QRectF, Qt, QTimer
+from PySide6.QtGui import QColor, QFont, QPainter, QPen, QPixmap, QResizeEvent
 from PySide6.QtSvg import QSvgRenderer
 from PySide6.QtWidgets import (
     QHBoxLayout,
@@ -23,6 +23,12 @@ from PySide6.QtWidgets import (
 
 from telemetry.models import TelemetryData
 from widgets.base_widget import BaseWidget, background_css, border_css
+from widgets.gear_rpm_widget import (
+    ARC_SPAN_ANGLE,
+    ARC_START_ANGLE,
+    LED_COUNT,
+    SHIFT_WARNING_THRESHOLD,
+)
 
 
 MAX_POINTS = 300
@@ -37,6 +43,319 @@ STEERING_ICON = (
 )
 
 
+class _RpmIndicatorMixin:
+    def _rpm_color(self, progress: float) -> QColor:
+        if progress < 0.7:
+            return QColor(self._customization["rpm_low_color"])
+        if progress < 0.9:
+            return QColor(self._customization["rpm_mid_color"])
+        return QColor(self._customization["rpm_high_color"])
+
+    def _led_color(self, index: int) -> QColor:
+        distance_from_edge = min(index, LED_COUNT - 1 - index)
+        if distance_from_edge < 2:
+            key = "rpm_low_color"
+        elif distance_from_edge < 4:
+            key = "rpm_mid_color"
+        else:
+            key = "rpm_high_color"
+        return QColor(self._customization[key])
+
+    def _lit_led_indices(self, rpm_warning_percent: int) -> set[int]:
+        pair_count = LED_COUNT // 2
+        lit_pair_count = round(rpm_warning_percent / 100 * pair_count)
+        lit_indices: set[int] = set()
+        for index in range(lit_pair_count):
+            lit_indices.add(index)
+            lit_indices.add(LED_COUNT - 1 - index)
+        return lit_indices
+
+    @staticmethod
+    def _draw_neon_arc(
+        painter: QPainter,
+        rect: QRectF,
+        color: QColor,
+        arc_width: float,
+        span: int,
+    ) -> None:
+        for width_factor, alpha in ((3.1, 24), (2.0, 58), (1.35, 105)):
+            glow = QColor(color)
+            glow.setAlpha(min(color.alpha(), alpha))
+            painter.setPen(
+                QPen(
+                    glow,
+                    arc_width * width_factor,
+                    Qt.PenStyle.SolidLine,
+                    Qt.PenCapStyle.RoundCap,
+                )
+            )
+            painter.drawArc(rect, ARC_START_ANGLE * 16, span)
+
+        painter.setPen(
+            QPen(
+                color,
+                arc_width,
+                Qt.PenStyle.SolidLine,
+                Qt.PenCapStyle.RoundCap,
+            )
+        )
+        painter.drawArc(rect, ARC_START_ANGLE * 16, span)
+
+    @staticmethod
+    def _draw_neon_led(
+        painter: QPainter,
+        rect: QRectF,
+        color: QColor,
+    ) -> None:
+        for expansion, alpha in (
+            (rect.width() * 0.65, 28),
+            (rect.width() * 0.38, 62),
+            (rect.width() * 0.18, 115),
+        ):
+            glow = QColor(color)
+            glow.setAlpha(alpha)
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(glow)
+            painter.drawEllipse(
+                rect.adjusted(
+                    -expansion,
+                    -expansion,
+                    expansion,
+                    expansion,
+                )
+            )
+
+        painter.setBrush(color)
+        painter.drawEllipse(rect)
+        core = QColor(color).lighter(145)
+        core.setAlpha(220)
+        core_size = rect.width() * 0.34
+        painter.setBrush(core)
+        painter.drawEllipse(
+            QRectF(
+                rect.center().x() - core_size / 2,
+                rect.center().y() - core_size / 2,
+                core_size,
+                core_size,
+            )
+        )
+
+
+class _BrakeGearDisplay(QWidget, _RpmIndicatorMixin):
+    def __init__(self, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self.gear = 0
+        self.suggested_gear = 0
+        self.rpm_warning_percent = 0
+        self._blink_visible = True
+        self._customization: dict[str, Any] = {}
+        self.setMinimumSize(0, 0)
+        self.setSizePolicy(
+            QSizePolicy.Policy.Expanding,
+            QSizePolicy.Policy.Expanding,
+        )
+
+    def apply_customization(self, customization: dict[str, Any]) -> None:
+        self._customization = customization
+        self.update()
+
+    def update_state(
+        self,
+        gear: int,
+        suggested_gear: int,
+        rpm_warning_percent: int,
+        blink_visible: bool,
+    ) -> None:
+        self.gear = gear
+        self.suggested_gear = suggested_gear
+        self.rpm_warning_percent = rpm_warning_percent
+        self._blink_visible = blink_visible
+        self.update()
+
+    def paintEvent(self, event) -> None:
+        super().paintEvent(event)
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        margin = max(3.0, min(self.width(), self.height()) * 0.06)
+        size = max(1.0, min(self.width(), self.height()) - margin * 2)
+        circle = QRectF(
+            (self.width() - size) / 2,
+            (self.height() - size) / 2,
+            size,
+            size,
+        )
+        arc_width = max(3.0, size * 0.065)
+        self._draw_gear_arc(painter, circle, arc_width)
+        self._draw_gear(painter, circle)
+        self._draw_suggested_gear(painter, circle, arc_width)
+
+    def _draw_gear_arc(
+        self,
+        painter: QPainter,
+        circle: QRectF,
+        arc_width: float,
+    ) -> None:
+        arc_rect = circle.adjusted(
+            arc_width / 2,
+            arc_width / 2,
+            -arc_width / 2,
+            -arc_width / 2,
+        )
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.setPen(
+            QPen(
+                QColor("#30363d"),
+                arc_width,
+                Qt.PenStyle.SolidLine,
+                Qt.PenCapStyle.RoundCap,
+            )
+        )
+        painter.drawArc(arc_rect, ARC_START_ANGLE * 16, ARC_SPAN_ANGLE * 16)
+
+        progress = self.rpm_warning_percent / 100.0
+        if progress <= 0:
+            return
+        color = self._rpm_color(progress)
+        if (
+            self.rpm_warning_percent >= SHIFT_WARNING_THRESHOLD
+            and not self._blink_visible
+        ):
+            color.setAlpha(45)
+        self._draw_neon_arc(
+            painter,
+            arc_rect,
+            color,
+            arc_width,
+            round(ARC_SPAN_ANGLE * progress * 16),
+        )
+
+    def _draw_gear(self, painter: QPainter, circle: QRectF) -> None:
+        font = QFont(self.font())
+        font.setBold(True)
+        font.setPixelSize(max(18, round(circle.height() * 0.48)))
+        painter.setFont(font)
+        painter.setPen(QColor(self._customization["text_color"]))
+        painter.drawText(
+            circle,
+            Qt.AlignmentFlag.AlignCenter,
+            BrakeThrottleWidget._format_gear(self.gear),
+        )
+
+    def _draw_suggested_gear(
+        self,
+        painter: QPainter,
+        circle: QRectF,
+        arc_width: float,
+    ) -> None:
+        if not 1 <= self.suggested_gear <= 8:
+            return
+        if self.suggested_gear == self.gear:
+            return
+
+        increasing = self.suggested_gear > self.gear
+        color = QColor("#20d98b" if increasing else "#ff4d57")
+        badge = self._suggested_gear_badge_rect(circle)
+        expansion = max(3.0, arc_width * 0.8)
+        painter.setPen(Qt.PenStyle.NoPen)
+        glow = QColor(color)
+        glow.setAlpha(70)
+        painter.setBrush(glow)
+        painter.drawEllipse(
+            badge.adjusted(-expansion, -expansion, expansion, expansion)
+        )
+        painter.setBrush(color)
+        painter.drawEllipse(badge)
+
+        font = QFont(self.font())
+        font.setBold(True)
+        font.setPixelSize(max(9, round(badge.width() * 0.55)))
+        painter.setFont(font)
+        painter.setPen(QColor("#111318"))
+        painter.drawText(
+            badge,
+            Qt.AlignmentFlag.AlignCenter,
+            str(self.suggested_gear),
+        )
+
+    @staticmethod
+    def _suggested_gear_badge_rect(circle: QRectF) -> QRectF:
+        diameter = max(14.0, circle.width() * 0.23)
+        vertical_offset = 20.0 * (circle.width() / 130.0)
+        return QRectF(
+            circle.right() - diameter * 0.92,
+            circle.bottom() - diameter - vertical_offset,
+            diameter,
+            diameter,
+        )
+
+
+class _BrakeRpmLedStrip(QWidget, _RpmIndicatorMixin):
+    def __init__(self, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self.rpm_warning_percent = 0
+        self._blink_visible = True
+        self._customization: dict[str, Any] = {}
+        self.setMinimumSize(0, 12)
+        self.setSizePolicy(
+            QSizePolicy.Policy.Expanding,
+            QSizePolicy.Policy.Fixed,
+        )
+
+    def apply_customization(self, customization: dict[str, Any]) -> None:
+        self._customization = customization
+        self.update()
+
+    def update_state(
+        self,
+        rpm_warning_percent: int,
+        blink_visible: bool,
+    ) -> None:
+        self.rpm_warning_percent = rpm_warning_percent
+        self._blink_visible = blink_visible
+        self.update()
+
+    def paintEvent(self, event) -> None:
+        super().paintEvent(event)
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        inset = max(2.0, float(self._customization["rpm_led_margin"]))
+        area = QRectF(0, 0, self.width(), self.height()).adjusted(
+            inset,
+            0,
+            -inset,
+            0,
+        )
+        diameter = min(
+            float(self._customization["rpm_led_size"]),
+            max(1.0, area.height() * 0.78),
+        )
+        if diameter <= 0:
+            return
+        gap = float(self._customization["rpm_led_spacing"])
+        total_width = diameter * LED_COUNT + gap * (LED_COUNT - 1)
+        if total_width > area.width():
+            scale = area.width() / total_width
+            diameter *= scale
+            gap *= scale
+            total_width = area.width()
+        start_x = area.left() + max(0.0, (area.width() - total_width) / 2)
+        lit_indices = self._lit_led_indices(self.rpm_warning_percent)
+        warning_hidden = (
+            self.rpm_warning_percent >= SHIFT_WARNING_THRESHOLD
+            and not self._blink_visible
+        )
+        y = area.center().y() - diameter / 2
+        for index in range(LED_COUNT):
+            x = start_x + index * (diameter + gap)
+            rect = QRectF(x, y, diameter, diameter)
+            if index in lit_indices and not warning_hidden:
+                self._draw_neon_led(painter, rect, self._led_color(index))
+            else:
+                painter.setPen(Qt.PenStyle.NoPen)
+                painter.setBrush(QColor("#30363d"))
+                painter.drawEllipse(rect)
+
+
 class BrakeThrottleWidget(BaseWidget):
     """Display current pedal input and a fixed-size recent history."""
 
@@ -48,6 +367,10 @@ class BrakeThrottleWidget(BaseWidget):
         self.brake_history: deque[float] = deque(maxlen=MAX_POINTS)
         self._steering_angle_degrees = 0.0
         self._steering_rotation_degrees = 0.0
+        self._gear = 0
+        self._suggested_gear = 0
+        self._rpm_warning_percent = 0
+        self._blink_visible = True
         self._component_width_initialized = False
         self._component_preferred_width = DEFAULT_COMPONENT_WIDTH
 
@@ -96,6 +419,14 @@ class BrakeThrottleWidget(BaseWidget):
             connect="all",
             antialias=False,
         )
+        self._blink_timer = QTimer(self)
+        self._blink_timer.setInterval(180)
+        self._blink_timer.timeout.connect(self._toggle_blink)
+
+        self.rpm_leds = _BrakeRpmLedStrip(self)
+        self.rpm_leds.setObjectName("inputRpmLeds")
+        root.addWidget(self.rpm_leds)
+
         content = QHBoxLayout()
         content.setSpacing(5)
         content.addWidget(self.plot, stretch=1)
@@ -136,6 +467,7 @@ class BrakeThrottleWidget(BaseWidget):
             "show_throttle": True,
             "show_brake": True,
             "show_gear": True,
+            "show_rpm_leds": True,
             "show_steering": True,
             "show_speed": True,
             "graph_width": 250,
@@ -144,9 +476,16 @@ class BrakeThrottleWidget(BaseWidget):
             "brake_width": 50,
             "brake_bar_width": 18,
             "gear_size": 88,
+            "rpm_led_size": 10,
+            "rpm_led_spacing": 8,
+            "rpm_led_height": 18,
+            "rpm_led_margin": 10,
             "steering_size": 88,
             "speed_width": 90,
             "speed_font_size": 13,
+            "rpm_low_color": "#20d98b",
+            "rpm_mid_color": "#f2c94c",
+            "rpm_high_color": "#ff4d57",
         }
 
     def apply_customization(self, customization: dict[str, Any]) -> None:
@@ -167,6 +506,7 @@ class BrakeThrottleWidget(BaseWidget):
             "show_throttle",
             "show_brake",
             "show_gear",
+            "show_rpm_leds",
             "show_steering",
             "show_speed",
         ):
@@ -178,6 +518,10 @@ class BrakeThrottleWidget(BaseWidget):
             ("brake_width", 32, 120),
             ("brake_bar_width", 8, 48),
             ("gear_size", 36, 160),
+            ("rpm_led_size", 4, 28),
+            ("rpm_led_spacing", 0, 36),
+            ("rpm_led_height", 8, 56),
+            ("rpm_led_margin", 0, 48),
             ("steering_size", 36, 160),
             ("speed_width", 50, 180),
             ("speed_font_size", 8, 36),
@@ -239,8 +583,11 @@ class BrakeThrottleWidget(BaseWidget):
         self.throttle_curve.setVisible(self._customization["show_throttle"])
         self.brake_curve.setVisible(self._customization["show_brake"])
         self.gear_value.setVisible(self._customization["show_gear"])
+        self.rpm_leds.setVisible(self._customization["show_rpm_leds"])
         self.steering_icon.setVisible(self._customization["show_steering"])
         self.speed_value.setVisible(self._customization["show_speed"])
+        self.gear_value.apply_customization(self._customization)
+        self.rpm_leds.apply_customization(self._customization)
         self._sync_component_widths()
         self._sync_driving_state_size()
 
@@ -257,7 +604,20 @@ class BrakeThrottleWidget(BaseWidget):
         self.brake_bar.setValue(brake_percent)
         self.throttle_value.setText(f"{throttle_percent}%")
         self.brake_value.setText(f"{brake_percent}%")
-        self.gear_value.setText(self._format_gear(telemetry.gear))
+        self._gear = int(telemetry.gear)
+        self._suggested_gear = min(8, max(0, int(telemetry.suggested_gear)))
+        self._rpm_warning_percent = min(
+            100,
+            max(0, int(telemetry.rpm_warning_percent)),
+        )
+        warning_active = self._rpm_warning_percent >= SHIFT_WARNING_THRESHOLD
+        if warning_active and not self._blink_timer.isActive():
+            self._blink_visible = True
+            self._blink_timer.start()
+        elif not warning_active and self._blink_timer.isActive():
+            self._blink_timer.stop()
+            self._blink_visible = True
+        self._sync_rpm_indicators()
         steering_angle = telemetry.steering_angle_degrees
         if abs(steering_angle) < 0.0005 and abs(telemetry.steering) > 0.0005:
             steering_angle = telemetry.steering * 180.0
@@ -381,16 +741,14 @@ class BrakeThrottleWidget(BaseWidget):
         indicators_layout.setSpacing(4)
         indicators_layout.setAlignment(Qt.AlignmentFlag.AlignCenter)
 
-        self.gear_value = QLabel("N", indicators)
+        self.gear_value = _BrakeGearDisplay(indicators)
         self.gear_value.setObjectName("inputGearValue")
-        self.gear_value.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.gear_value.setMinimumSize(0, 0)
         self.gear_value.setMaximumSize(88, 88)
         self.gear_value.setSizePolicy(
             QSizePolicy.Policy.Expanding,
             QSizePolicy.Policy.Expanding,
         )
-        self.gear_value.setStyleSheet("font-size: 75px; font-weight: 800;")
 
         self.steering_icon = QLabel(indicators)
         self.steering_icon.setObjectName("steeringIcon")
@@ -447,6 +805,7 @@ class BrakeThrottleWidget(BaseWidget):
         steering_size = self._customization["steering_size"]
         self.gear_value.setFixedSize(gear_size, gear_size)
         self.steering_icon.setFixedSize(steering_size, steering_size)
+        self.rpm_leds.setFixedHeight(self._customization["rpm_led_height"])
         visible_indicators = [
             size
             for visible, size in (
@@ -468,15 +827,12 @@ class BrakeThrottleWidget(BaseWidget):
         self.driving_state.setVisible(
             bool(visible_indicators) or self._customization["show_speed"]
         )
-        self.gear_value.setStyleSheet(
-            f"font-size: {max(20, round(gear_size * 0.85))}px;"
-            "font-weight: 800;"
-        )
         self.speed_value.setStyleSheet(
             f"font-size: {self._customization['speed_font_size']}px;"
             "font-weight: 700;"
         )
         self._update_steering_icon(self._steering_angle_degrees)
+        self._sync_rpm_indicators()
 
     def _preferred_component_width(self) -> float:
         groups: list[float] = []
@@ -516,6 +872,8 @@ class BrakeThrottleWidget(BaseWidget):
             state_width += 4.0
         if self._customization["show_speed"]:
             state_width = max(state_width, float(self._customization["speed_width"]))
+        if self._customization["show_rpm_leds"]:
+            state_width = max(state_width, float(self._customization["gear_size"]) * 1.45)
         if state_width > 0:
             groups.append(state_width)
 
@@ -557,3 +915,21 @@ class BrakeThrottleWidget(BaseWidget):
         )
         painter.end()
         return pixmap
+
+    def _sync_rpm_indicators(self) -> None:
+        if not hasattr(self, "gear_value"):
+            return
+        self.gear_value.update_state(
+            self._gear,
+            self._suggested_gear,
+            self._rpm_warning_percent,
+            self._blink_visible,
+        )
+        self.rpm_leds.update_state(
+            self._rpm_warning_percent,
+            self._blink_visible,
+        )
+
+    def _toggle_blink(self) -> None:
+        self._blink_visible = not self._blink_visible
+        self._sync_rpm_indicators()

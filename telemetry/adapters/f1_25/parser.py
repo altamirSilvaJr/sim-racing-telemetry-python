@@ -5,24 +5,31 @@ from __future__ import annotations
 from collections import deque
 from dataclasses import dataclass
 import logging
+import math
 import struct
 import time
 
 from telemetry.models import (
     CarConditionData,
+    DrsData,
     RaceFlagData,
     RelativeEntry,
     RelativesData,
     StandingEntry,
     StandingsData,
     TelemetryData,
+    TrackMapData,
+    TrackMapVehicle,
     TyreCondition,
+    WeatherData,
+    WeatherForecastSample,
 )
 
 
 PACKET_FORMAT = 2025
 MAX_CARS = 22
 
+PACKET_ID_MOTION = 0
 PACKET_ID_SESSION = 1
 PACKET_ID_LAP_DATA = 2
 PACKET_ID_EVENT = 3
@@ -77,6 +84,8 @@ class F1PacketParser:
         self._suggested_gear = 0
         self._engine_rpm = 0
         self._rpm_warning_percent = 0
+        self._drs_active = False
+        self._drs_allowed = False
         self._tyre_temperatures = (0, 0, 0, 0)
         self._tyre_wear = (0.0, 0.0, 0.0, 0.0)
         self._front_left_wing_damage = 0
@@ -90,6 +99,7 @@ class F1PacketParser:
         self._car_current_laps: dict[int, int] = {}
         self._car_lap_distances: dict[int, float] = {}
         self._car_total_distances: dict[int, float] = {}
+        self._car_world_positions: dict[int, tuple[float, float]] = {}
         self._car_last_laps: dict[int, float] = {}
         self._car_best_laps: dict[int, float] = {}
         self._car_best_sectors: dict[int, tuple[float, float, float]] = {}
@@ -107,8 +117,14 @@ class F1PacketParser:
         self._session_duration = 0
         self._session_type_id: int | None = None
         self._session_name = ""
+        self._track_id = 0
+        self._track_name = "F1 Track"
         self._session_active = False
         self._game_paused = False
+        self._weather = 0
+        self._air_temperature_c = math.nan
+        self._track_temperature_c = math.nan
+        self._weather_forecast: tuple[WeatherForecastSample, ...] = ()
         self._fuel_remaining = 0.0
         self._fuel_remaining_laps = 0.0
         self._ers_charge_percent = 0.0
@@ -149,7 +165,9 @@ class F1PacketParser:
 
         self._player_car_index = header.player_car_index
         parsed = False
-        if header.packet_id == PACKET_ID_SESSION:
+        if header.packet_id == PACKET_ID_MOTION:
+            parsed = self._parse_motion(packet)
+        elif header.packet_id == PACKET_ID_SESSION:
             parsed = self._parse_session(packet)
         elif header.packet_id == PACKET_ID_CAR_TELEMETRY:
             parsed = self._parse_car_telemetry(packet, header.player_car_index)
@@ -246,8 +264,20 @@ class F1PacketParser:
             game_paused=self._game_paused,
             standings=self._standings_snapshot(),
             relatives=self._relatives_snapshot(),
+            track_map=self._track_map_snapshot(),
+            weather=self._weather_snapshot(),
             car_condition=self._car_condition_snapshot(),
             race_flag=RaceFlagData(self._active_race_flag()),
+            drs=DrsData(self._drs_state()),
+        )
+
+    def _weather_snapshot(self) -> WeatherData:
+        return WeatherData(
+            condition=_f1_weather_condition(self._weather),
+            air_temp_c=float(self._air_temperature_c),
+            track_temp_c=float(self._track_temperature_c),
+            rain_intensity_percent=_f1_rain_intensity(self._weather),
+            forecast=self._weather_forecast,
         )
 
     def _active_race_flag(self) -> str:
@@ -262,6 +292,13 @@ class F1PacketParser:
             2: "blue",
             3: "yellow",
         }.get(self._vehicle_fia_flag, "")
+
+    def _drs_state(self) -> str:
+        if self._drs_active:
+            return "active"
+        if self._drs_allowed:
+            return "available"
+        return "unavailable"
 
     def _car_condition_snapshot(self) -> CarConditionData:
         return CarConditionData(
@@ -284,10 +321,8 @@ class F1PacketParser:
         )
         entries: list[StandingEntry] = []
         player_laps = self._recent_player_laps()
-        for car_index in sorted(
-            self._car_positions,
-            key=lambda index: self._car_positions[index],
-        ):
+        sorted_indices = sorted(self._car_positions, key=self._standings_sort_key())
+        for display_index, car_index in enumerate(sorted_indices, start=1):
             position = self._car_positions[car_index]
             if position <= 0:
                 continue
@@ -300,7 +335,7 @@ class F1PacketParser:
             )
             entries.append(
                 StandingEntry(
-                    position=position,
+                    position=display_index if self._session_name != "RACE" else position,
                     driver_name=self._participant_names.get(
                         car_index,
                         f"Driver {car_index + 1}",
@@ -374,6 +409,19 @@ class F1PacketParser:
             entries=tuple(entries),
         )
 
+    def _standings_sort_key(self):
+        if self._session_name != "RACE":
+            return lambda index: (
+                self._car_best_laps.get(index, 0.0) <= 0,
+                (
+                    self._car_best_laps.get(index, 0.0)
+                    if self._car_best_laps.get(index, 0.0) > 0
+                    else math.inf
+                ),
+                self._car_positions[index],
+            )
+        return lambda index: self._car_positions[index]
+
     def _session_best_sectors(self) -> tuple[float, float, float]:
         return tuple(
             min(
@@ -445,6 +493,41 @@ class F1PacketParser:
             return track_distance / speed_metres_per_second
         return 0.0
 
+    def _track_map_snapshot(self) -> TrackMapData:
+        vehicles: list[TrackMapVehicle] = []
+        for car_index, lap_distance in self._car_lap_distances.items():
+            position = self._car_positions.get(car_index, 0)
+            if position <= 0:
+                continue
+            world_x, world_y = self._car_world_positions.get(
+                car_index,
+                (math.nan, math.nan),
+            )
+            vehicles.append(
+                TrackMapVehicle(
+                    position=position,
+                    driver_name=self._participant_names.get(
+                        car_index,
+                        f"Driver {car_index + 1}",
+                    ),
+                    vehicle_class="F1",
+                    lap_distance=max(0.0, lap_distance),
+                    total_laps=max(0, self._car_current_laps.get(car_index, 0)),
+                    world_x=world_x,
+                    world_y=world_y,
+                    is_player=car_index == self._player_car_index,
+                )
+            )
+        return TrackMapData(
+            game="f1_25",
+            track_name=self._track_name,
+            session_id=self._session_uid or 0,
+            lap_number=self._car_current_laps.get(self._player_car_index, 0),
+            lap_valid=True,
+            track_length=float(self._track_length),
+            vehicles=tuple(sorted(vehicles, key=lambda vehicle: vehicle.position)),
+        )
+
     def _recent_player_laps(self) -> tuple[int, ...]:
         history = self._car_lap_history.get(self._player_car_index, {})
         return tuple(sorted(history, reverse=True)[:3])
@@ -479,8 +562,13 @@ class F1PacketParser:
             self._player_car_index = player_car_index
         self._session_type_id = session_type
         self._session_name = _f1_session_name(session_type)
+        self._weather = packet[offset]
+        self._track_temperature_c = float(struct.unpack_from("<b", packet, offset + 1)[0])
+        self._air_temperature_c = float(struct.unpack_from("<b", packet, offset + 2)[0])
         self._total_laps = packet[offset + 3]
         self._track_length = struct.unpack_from("<H", packet, offset + 4)[0]
+        self._track_id = struct.unpack_from("<b", packet, offset + 7)[0]
+        self._track_name = _f1_track_name(self._track_id)
         self._session_active = session_type != 0
         self._session_time_left = struct.unpack_from("<H", packet, offset + 9)[0]
         self._session_duration = struct.unpack_from("<H", packet, offset + 11)[0]
@@ -488,6 +576,47 @@ class F1PacketParser:
         safety_car_offset = offset + 124
         if len(packet) > safety_car_offset:
             self._safety_car_status = packet[safety_car_offset]
+        self._weather_forecast = self._parse_weather_forecast(packet, offset)
+        return True
+
+    def _parse_weather_forecast(
+        self,
+        packet: bytes,
+        session_offset: int,
+    ) -> tuple[WeatherForecastSample, ...]:
+        count_offset = session_offset + 126
+        samples_offset = session_offset + 127
+        sample_size = 8
+        if len(packet) <= count_offset:
+            return ()
+        count = min(64, packet[count_offset])
+        samples: list[WeatherForecastSample] = []
+        for index in range(count):
+            offset = samples_offset + index * sample_size
+            if len(packet) < offset + sample_size:
+                break
+            samples.append(
+                WeatherForecastSample(
+                    offset_minutes=packet[offset + 1],
+                    condition=_f1_weather_condition(packet[offset + 2]),
+                    track_temp_c=float(
+                        struct.unpack_from("<b", packet, offset + 3)[0]
+                    ),
+                    air_temp_c=float(
+                        struct.unpack_from("<b", packet, offset + 5)[0]
+                    ),
+                    rain_chance_percent=float(packet[offset + 7]),
+                )
+            )
+        return tuple(samples)
+
+    def _parse_motion(self, packet: bytes) -> bool:
+        if len(packet) < HEADER_SIZE + MAX_CARS * 60:
+            return False
+        for car_index in range(MAX_CARS):
+            offset = HEADER_SIZE + car_index * 60
+            world_x, _, world_z = struct.unpack_from("<fff", packet, offset)
+            self._car_world_positions[car_index] = (float(world_x), float(world_z))
         return True
 
     def _parse_event(self, packet: bytes) -> bool:
@@ -564,6 +693,7 @@ class F1PacketParser:
         self._brake = _clamp(struct.unpack_from("<f", packet, offset + 10)[0])
         self._gear = struct.unpack_from("<b", packet, offset + 15)[0]
         self._engine_rpm = struct.unpack_from("<H", packet, offset + 16)[0]
+        self._drs_active = packet[offset + 18] != 0
         self._rpm_warning_percent = min(100, packet[offset + 19])
         suggested_gear_offset = HEADER_SIZE + MAX_CARS * CAR_TELEMETRY_SIZE + 2
         if len(packet) > suggested_gear_offset:
@@ -609,6 +739,7 @@ class F1PacketParser:
         )
         self._fuel_remaining = max(0.0, fuel_remaining)
         self._fuel_remaining_laps = fuel_remaining_laps
+        self._drs_allowed = packet[player_offset + 22] != 0
         self._vehicle_fia_flag = struct.unpack_from(
             "<b",
             packet,
@@ -914,6 +1045,69 @@ def _f1_session_name(session_type: int) -> str:
     if session_type in (1, 2, 3, 4, 13):
         return "PRACTICE"
     return ""
+
+
+def _f1_weather_condition(value: int) -> str:
+    return {
+        0: "clear",
+        1: "light_cloud",
+        2: "overcast",
+        3: "light_rain",
+        4: "heavy_rain",
+        5: "storm",
+    }.get(value, "unknown")
+
+
+def _f1_rain_intensity(value: int) -> float:
+    return {
+        0: 0.0,
+        1: 0.0,
+        2: 0.0,
+        3: 35.0,
+        4: 75.0,
+        5: 100.0,
+    }.get(value, math.nan)
+
+
+F1_TRACK_NAMES = {
+    0: "Melbourne",
+    1: "Paul Ricard",
+    2: "Shanghai",
+    3: "Sakhir",
+    4: "Catalunya",
+    5: "Monaco",
+    6: "Montreal",
+    7: "Silverstone",
+    8: "Hockenheim",
+    9: "Hungaroring",
+    10: "Spa-Francorchamps",
+    11: "Monza",
+    12: "Singapore",
+    13: "Suzuka",
+    14: "Abu Dhabi",
+    15: "Texas",
+    16: "Brazil",
+    17: "Austria",
+    18: "Sochi",
+    19: "Mexico",
+    20: "Baku",
+    21: "Sakhir Short",
+    22: "Silverstone Short",
+    23: "Texas Short",
+    24: "Suzuka Short",
+    25: "Hanoi",
+    26: "Zandvoort",
+    27: "Imola",
+    28: "Portimao",
+    29: "Jeddah",
+    30: "Miami",
+    31: "Las Vegas",
+    32: "Losail",
+}
+
+
+def _f1_track_name(track_id: int) -> str:
+    return F1_TRACK_NAMES.get(track_id, f"F1 Track {track_id}")
 
 
 TEAM_NAMES = {

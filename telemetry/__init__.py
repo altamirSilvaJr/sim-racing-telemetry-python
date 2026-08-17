@@ -2,6 +2,7 @@
 
 from telemetry.models import (
     CarConditionData,
+    DrsData,
     RaceFlagData,
     RelativeEntry,
     RelativesData,
@@ -9,7 +10,11 @@ from telemetry.models import (
     StandingsData,
     TelemetryData,
     TelemetryDiagnostic,
+    TrackMapData,
+    TrackMapVehicle,
     TyreCondition,
+    WeatherData,
+    WeatherForecastSample,
 )
 from telemetry.adapters.lmu import LmuTelemetrySource
 from telemetry.adapters.iracing import IRacingTelemetrySource
@@ -28,7 +33,12 @@ __all__ = [
     "TelemetryDiagnostic",
     "TelemetryQtBridge",
     "TelemetryData",
+    "TrackMapData",
+    "TrackMapVehicle",
+    "WeatherData",
+    "WeatherForecastSample",
     "CarConditionData",
+    "DrsData",
     "RaceFlagData",
     "RelativeEntry",
     "RelativesData",

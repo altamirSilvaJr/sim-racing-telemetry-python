@@ -3,14 +3,17 @@
 from __future__ import annotations
 
 import logging
+from pathlib import Path
 
 from PySide6.QtCore import QRect, QSize, Qt, QTimer, Slot
-from PySide6.QtGui import QCloseEvent, QGuiApplication
+from PySide6.QtGui import QCloseEvent, QGuiApplication, QIcon
 from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
     QDialog,
     QFormLayout,
+    QGraphicsOpacityEffect,
+    QGridLayout,
     QGroupBox,
     QHBoxLayout,
     QLabel,
@@ -40,15 +43,19 @@ from ui.overlay_window import OverlayWindow
 from ui.widget_customization_dialog import WidgetCustomizationDialog
 from widgets import (
     BrakeThrottleWidget,
+    DrsWidget,
     ErsWidget,
     FuelWidget,
     GearRpmWidget,
+    LapsComparisonWidget,
     RaceFlagWidget,
     RelativesWidget,
     StandingsWidget,
     SystemClockWidget,
     TimingWidget,
+    TrackMapWidget,
     TyresDamageWidget,
+    WeatherWidget,
     WidgetManager,
 )
 
@@ -64,35 +71,58 @@ GAME_NAMES = {
     LMU_GAME: "Le Mans Ultimate",
     IRACING_GAME: "iRacing",
 }
+GAME_ICON_FILES = {
+    F1_25_GAME: "f1_25.png",
+    IRACING_GAME: "iracing.png",
+    LMU_GAME: "le_mans_ultimate.png",
+}
+GAME_ICON_WIDTH = 112
+GAME_ICON_HEIGHT = 64
+WIDGET_CARD_COLUMNS = 3
+WIDGET_CARD_HEIGHT = 86
+MAIN_WINDOW_BASE_HEIGHT = 220
 AVAILABLE_WIDGETS_BY_GAME = {
     F1_25_GAME: {
         "main_preview",
         "fuel_preview",
         "timing_preview",
+        "laps_comparison_preview",
         "gear_rpm_preview",
         "standings_preview",
         "relatives_preview",
         "tyres_damage_preview",
+        "track_map_preview",
+        "weather_preview",
         "race_flag_preview",
         "system_clock_preview",
         "ers_preview",
+        "drs_preview",
     },
     LMU_GAME: {
         "main_preview",
         "fuel_preview",
         "timing_preview",
+        "laps_comparison_preview",
         "gear_rpm_preview",
         "standings_preview",
+        "relatives_preview",
         "tyres_damage_preview",
+        "track_map_preview",
+        "weather_preview",
         "system_clock_preview",
     },
     IRACING_GAME: {
         "main_preview",
         "fuel_preview",
         "timing_preview",
+        "laps_comparison_preview",
         "standings_preview",
         "relatives_preview",
+        "tyres_damage_preview",
+        "track_map_preview",
+        "weather_preview",
         "system_clock_preview",
+        "drs_preview",
     },
 }
 
@@ -155,49 +185,68 @@ class MainWindow(QMainWindow):
         )
         self.widget_manager = WidgetManager()
         self.widget_manager.register(BrakeThrottleWidget)
+        self.widget_manager.register(DrsWidget)
         self.widget_manager.register(ErsWidget)
         self.widget_manager.register(FuelWidget)
         self.widget_manager.register(TimingWidget)
+        self.widget_manager.register(LapsComparisonWidget)
         self.widget_manager.register(GearRpmWidget)
         self.widget_manager.register(RaceFlagWidget)
         self.widget_manager.register(StandingsWidget)
         self.widget_manager.register(RelativesWidget)
         self.widget_manager.register(TyresDamageWidget)
+        self.widget_manager.register(TrackMapWidget)
+        self.widget_manager.register(WeatherWidget)
         self.widget_manager.register(SystemClockWidget)
         self.game_selector: QComboBox | None = None
+        self.game_buttons: dict[str, QPushButton] = {}
         self.host_input: QLineEdit | None = None
         self.port_input: QSpinBox | None = None
         self.brake_throttle_checkbox: QCheckBox | None = None
         self.fuel_checkbox: QCheckBox | None = None
         self.timing_checkbox: QCheckBox | None = None
+        self.laps_comparison_checkbox: QCheckBox | None = None
         self.gear_rpm_checkbox: QCheckBox | None = None
         self.standings_checkbox: QCheckBox | None = None
         self.relatives_checkbox: QCheckBox | None = None
         self.tyres_damage_checkbox: QCheckBox | None = None
+        self.track_map_checkbox: QCheckBox | None = None
+        self.weather_checkbox: QCheckBox | None = None
         self.race_flag_checkbox: QCheckBox | None = None
         self.system_clock_checkbox: QCheckBox | None = None
         self.ers_checkbox: QCheckBox | None = None
+        self.drs_checkbox: QCheckBox | None = None
         self.brake_lock_button: QPushButton | None = None
         self.fuel_lock_button: QPushButton | None = None
         self.timing_lock_button: QPushButton | None = None
+        self.laps_comparison_lock_button: QPushButton | None = None
         self.gear_rpm_lock_button: QPushButton | None = None
         self.standings_lock_button: QPushButton | None = None
         self.relatives_lock_button: QPushButton | None = None
         self.tyres_damage_lock_button: QPushButton | None = None
+        self.track_map_lock_button: QPushButton | None = None
+        self.weather_lock_button: QPushButton | None = None
         self.race_flag_lock_button: QPushButton | None = None
         self.system_clock_lock_button: QPushButton | None = None
         self.ers_lock_button: QPushButton | None = None
+        self.drs_lock_button: QPushButton | None = None
         self.brake_edit_button: QPushButton | None = None
         self.fuel_edit_button: QPushButton | None = None
         self.timing_edit_button: QPushButton | None = None
+        self.laps_comparison_edit_button: QPushButton | None = None
         self.gear_rpm_edit_button: QPushButton | None = None
         self.standings_edit_button: QPushButton | None = None
         self.relatives_edit_button: QPushButton | None = None
         self.tyres_damage_edit_button: QPushButton | None = None
+        self.track_map_edit_button: QPushButton | None = None
+        self.weather_edit_button: QPushButton | None = None
         self.race_flag_edit_button: QPushButton | None = None
         self.system_clock_edit_button: QPushButton | None = None
         self.ers_edit_button: QPushButton | None = None
+        self.drs_edit_button: QPushButton | None = None
         self.widget_rows: dict[str, QWidget] = {}
+        self.widget_row_order: list[str] = []
+        self.widgets_grid_layout: QGridLayout | None = None
         self.udp_group: QGroupBox | None = None
         self.overlay_window = OverlayWindow(self.screen_geometry)
         self.overlay_window.geometry_changed.connect(
@@ -207,8 +256,21 @@ class MainWindow(QMainWindow):
         self.live_button: QPushButton | None = None
 
         self.setWindowTitle("Racing Game Telemetry HUB")
-        self.resize(940, 410)
-        self.setMinimumSize(800, 380)
+        self.resize(980, 560)
+        self.setMinimumSize(840, 460)
+        self.setStyleSheet(
+            "QWidget#widgetCard {"
+            "background: transparent;"
+            "border: 1px solid #30363d;"
+            "border-radius: 8px;"
+            "}"
+            "QCheckBox#widgetCardTitle {"
+            "font-weight: 700;"
+            "}"
+            "QGroupBox {"
+            "font-weight: 700;"
+            "}"
+        )
 
         self.setCentralWidget(self._build_central_widget())
         self._create_overlay_widgets()
@@ -222,12 +284,16 @@ class MainWindow(QMainWindow):
             "main_preview",
             "fuel_preview",
             "timing_preview",
+            "laps_comparison_preview",
             "gear_rpm_preview",
             "standings_preview",
             "relatives_preview",
             "tyres_damage_preview",
+            "track_map_preview",
+            "weather_preview",
             "race_flag_preview",
             "ers_preview",
+            "drs_preview",
         ):
             widget = self.widget_manager.get(instance_id)
             if widget is not None:
@@ -243,48 +309,71 @@ class MainWindow(QMainWindow):
     def _build_central_widget(self) -> QWidget:
         container = QWidget(self)
         layout = QVBoxLayout(container)
-        layout.setContentsMargins(24, 20, 24, 20)
-        layout.setSpacing(16)
+        layout.setContentsMargins(20, 18, 20, 18)
+        layout.setSpacing(14)
 
-        title = QLabel("Racing Game Telemetry HUB", container)
-        title.setObjectName("windowTitle")
-        title.setAlignment(Qt.AlignLeft | Qt.AlignVCenter)
-        title.setStyleSheet("font-size: 24px; font-weight: 700;")
-        layout.addWidget(title)
+        game_selector = self._build_hidden_game_selector(container)
+        layout.addWidget(game_selector)
 
         settings = QHBoxLayout()
-        settings.setSpacing(12)
-        settings.addWidget(self._build_game_group(container), stretch=2)
-        settings.addWidget(self._build_widgets_group(container), stretch=2)
+        settings.setSpacing(16)
+        settings.addWidget(self._build_game_group(container))
+        right_column = QVBoxLayout()
+        right_column.setSpacing(10)
+        right_column.addWidget(self._build_widgets_group(container), stretch=1)
         udp_group = self._build_udp_group(container)
         self.udp_group = udp_group
-        settings.addWidget(udp_group, stretch=3)
-        layout.addLayout(settings)
-        layout.addStretch(1)
+        right_column.addWidget(udp_group)
+        settings.addLayout(right_column, stretch=1)
+        layout.addLayout(settings, stretch=1)
         layout.addLayout(self._build_actions(container))
 
         return container
 
-    def _build_game_group(self, parent: QWidget) -> QGroupBox:
-        group = QGroupBox("Game", parent)
-        layout = QFormLayout(group)
-
-        game_selector = QComboBox(group)
+    def _build_hidden_game_selector(self, parent: QWidget) -> QComboBox:
+        game_selector = QComboBox(parent)
         game_selector.addItem(GAME_NAMES[F1_25_GAME], F1_25_GAME)
-        game_selector.addItem(GAME_NAMES[LMU_GAME], LMU_GAME)
         game_selector.addItem(GAME_NAMES[IRACING_GAME], IRACING_GAME)
+        game_selector.addItem(GAME_NAMES[LMU_GAME], LMU_GAME)
         if self.saved_layout is not None:
             index = game_selector.findData(self.saved_layout.game)
             if index >= 0:
                 game_selector.setCurrentIndex(index)
         self.game_selector = game_selector
-        layout.addRow("Simulator", game_selector)
+        game_selector.setVisible(False)
+        return game_selector
 
-        return group
+    def _build_game_group(self, parent: QWidget) -> QWidget:
+        column = QWidget(parent)
+        column.setObjectName("gameIconColumn")
+        column.setFixedWidth(GAME_ICON_WIDTH)
+        layout = QVBoxLayout(column)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(10)
+        for game in sorted(GAME_NAMES, key=lambda key: GAME_NAMES[key].casefold()):
+            button = QPushButton(column)
+            button.setObjectName(f"gameIcon_{game}")
+            button.setToolTip(GAME_NAMES[game])
+            button.setCheckable(True)
+            button.setFixedSize(GAME_ICON_WIDTH, GAME_ICON_HEIGHT)
+            button.setIcon(self._game_icon(game))
+            button.setIconSize(QSize(GAME_ICON_WIDTH - 16, GAME_ICON_HEIGHT - 12))
+            button.clicked.connect(
+                lambda checked=False, target=game: self._select_game(target)
+            )
+            layout.addWidget(button)
+            self.game_buttons[game] = button
+        layout.addStretch(1)
+        self._sync_game_icon_selection()
+        return column
 
     def _build_widgets_group(self, parent: QWidget) -> QGroupBox:
         group = QGroupBox("Widgets", parent)
-        layout = QVBoxLayout(group)
+        layout = QGridLayout(group)
+        self.widgets_grid_layout = layout
+        layout.setContentsMargins(10, 12, 10, 10)
+        layout.setHorizontalSpacing(12)
+        layout.setVerticalSpacing(12)
 
         brake_throttle, brake_edit, brake_lock = self._build_widget_row(
             group,
@@ -321,6 +410,20 @@ class MainWindow(QMainWindow):
         self.timing_checkbox = timing
         self.timing_edit_button = timing_edit
         self.timing_lock_button = timing_lock
+
+        laps_comparison, laps_comparison_edit, laps_comparison_lock = (
+            self._build_widget_row(
+                group,
+                "Laps Comparison",
+                LapsComparisonWidget.widget_id,
+                "laps_comparison_preview",
+                self._set_laps_comparison_visible,
+                self._set_laps_comparison_locked,
+            )
+        )
+        self.laps_comparison_checkbox = laps_comparison
+        self.laps_comparison_edit_button = laps_comparison_edit
+        self.laps_comparison_lock_button = laps_comparison_lock
 
         gear_rpm, gear_rpm_edit, gear_rpm_lock = self._build_widget_row(
             group,
@@ -372,6 +475,30 @@ class MainWindow(QMainWindow):
         self.tyres_damage_edit_button = tyres_damage_edit
         self.tyres_damage_lock_button = tyres_damage_lock
 
+        track_map, track_map_edit, track_map_lock = self._build_widget_row(
+            group,
+            "Track Map",
+            TrackMapWidget.widget_id,
+            "track_map_preview",
+            self._set_track_map_visible,
+            self._set_track_map_locked,
+        )
+        self.track_map_checkbox = track_map
+        self.track_map_edit_button = track_map_edit
+        self.track_map_lock_button = track_map_lock
+
+        weather, weather_edit, weather_lock = self._build_widget_row(
+            group,
+            "Weather",
+            WeatherWidget.widget_id,
+            "weather_preview",
+            self._set_weather_visible,
+            self._set_weather_locked,
+        )
+        self.weather_checkbox = weather
+        self.weather_edit_button = weather_edit
+        self.weather_lock_button = weather_lock
+
         race_flag, race_flag_edit, race_flag_lock = self._build_widget_row(
             group,
             "Race Flags",
@@ -410,16 +537,43 @@ class MainWindow(QMainWindow):
         self.ers_edit_button = ers_edit
         self.ers_lock_button = ers_lock
 
-        layout.addWidget(brake_throttle.parentWidget())
-        layout.addWidget(fuel.parentWidget())
-        layout.addWidget(timing.parentWidget())
-        layout.addWidget(gear_rpm.parentWidget())
-        layout.addWidget(standings.parentWidget())
-        layout.addWidget(relatives.parentWidget())
-        layout.addWidget(tyres_damage.parentWidget())
-        layout.addWidget(race_flag.parentWidget())
-        layout.addWidget(system_clock.parentWidget())
-        layout.addWidget(ers.parentWidget())
+        drs, drs_edit, drs_lock = self._build_widget_row(
+            group,
+            "DRS",
+            DrsWidget.widget_id,
+            "drs_preview",
+            self._set_drs_visible,
+            self._set_drs_locked,
+        )
+        self.drs_checkbox = drs
+        self.drs_edit_button = drs_edit
+        self.drs_lock_button = drs_lock
+
+        cards = (
+            brake_throttle.parentWidget(),
+            fuel.parentWidget(),
+            timing.parentWidget(),
+            laps_comparison.parentWidget(),
+            gear_rpm.parentWidget(),
+            standings.parentWidget(),
+            relatives.parentWidget(),
+            tyres_damage.parentWidget(),
+            track_map.parentWidget(),
+            weather.parentWidget(),
+            race_flag.parentWidget(),
+            system_clock.parentWidget(),
+            ers.parentWidget(),
+            drs.parentWidget(),
+        )
+        self.widget_row_order = list(self.widget_rows)
+        for index, card in enumerate(cards):
+            layout.addWidget(
+                card,
+                index // WIDGET_CARD_COLUMNS,
+                index % WIDGET_CARD_COLUMNS,
+            )
+        for column in range(WIDGET_CARD_COLUMNS):
+            layout.setColumnStretch(column, 1)
 
         return group
 
@@ -433,10 +587,15 @@ class MainWindow(QMainWindow):
         lock_handler,
     ) -> tuple[QCheckBox, QPushButton, QPushButton]:
         row = QWidget(parent)
-        row_layout = QHBoxLayout(row)
-        row_layout.setContentsMargins(0, 0, 0, 0)
+        row.setObjectName("widgetCard")
+        row.setMinimumHeight(WIDGET_CARD_HEIGHT)
+        row.setMaximumHeight(WIDGET_CARD_HEIGHT)
+        row_layout = QVBoxLayout(row)
+        row_layout.setContentsMargins(10, 8, 10, 8)
+        row_layout.setSpacing(7)
 
         checkbox = QCheckBox(label, row)
+        checkbox.setObjectName("widgetCardTitle")
         checkbox.setChecked(self._saved_widget_visibility(widget_id))
         checkbox.toggled.connect(visibility_handler)
 
@@ -454,9 +613,15 @@ class MainWindow(QMainWindow):
         self._update_lock_button(lock_button, lock_button.isChecked())
         lock_button.toggled.connect(lock_handler)
 
-        row_layout.addWidget(checkbox, stretch=1)
-        row_layout.addWidget(edit_button)
-        row_layout.addWidget(lock_button)
+        buttons = QHBoxLayout()
+        buttons.setSpacing(8)
+        buttons.addStretch(1)
+        buttons.addWidget(edit_button)
+        buttons.addWidget(lock_button)
+        buttons.addStretch(1)
+
+        row_layout.addWidget(checkbox, alignment=Qt.AlignmentFlag.AlignCenter)
+        row_layout.addLayout(buttons)
         self.widget_rows[instance_id] = row
         return checkbox, edit_button, lock_button
 
@@ -536,6 +701,11 @@ class MainWindow(QMainWindow):
             ("fuel_preview", FuelWidget, self._default_fuel_geometry()),
             ("timing_preview", TimingWidget, self._default_timing_geometry()),
             (
+                "laps_comparison_preview",
+                LapsComparisonWidget,
+                self._default_laps_comparison_geometry(),
+            ),
+            (
                 "gear_rpm_preview",
                 GearRpmWidget,
                 self._default_gear_rpm_geometry(),
@@ -556,6 +726,16 @@ class MainWindow(QMainWindow):
                 self._default_tyres_damage_geometry(),
             ),
             (
+                "track_map_preview",
+                TrackMapWidget,
+                self._default_track_map_geometry(),
+            ),
+            (
+                "weather_preview",
+                WeatherWidget,
+                self._default_weather_geometry(),
+            ),
+            (
                 "race_flag_preview",
                 RaceFlagWidget,
                 self._default_race_flag_geometry(),
@@ -569,6 +749,11 @@ class MainWindow(QMainWindow):
                 "ers_preview",
                 ErsWidget,
                 self._default_ers_geometry(),
+            ),
+            (
+                "drs_preview",
+                DrsWidget,
+                self._default_drs_geometry(),
             ),
         )
 
@@ -594,6 +779,44 @@ class MainWindow(QMainWindow):
         layout.addWidget(save_layout)
 
         return layout
+
+    def _game_icon(self, game: str) -> QIcon:
+        path = (
+            Path(__file__).resolve().parent.parent
+            / "images"
+            / "games-icon"
+            / GAME_ICON_FILES[game]
+        )
+        return QIcon(str(path))
+
+    def _select_game(self, game: str) -> None:
+        if self.game_selector is None:
+            return
+        index = self.game_selector.findData(game)
+        if index >= 0:
+            self.game_selector.setCurrentIndex(index)
+
+    def _sync_game_icon_selection(self) -> None:
+        selected = self._selected_game()
+        for game, button in self.game_buttons.items():
+            active = game == selected
+            button.setChecked(active)
+            effect = button.graphicsEffect()
+            if not isinstance(effect, QGraphicsOpacityEffect):
+                effect = QGraphicsOpacityEffect(button)
+                button.setGraphicsEffect(effect)
+            effect.setOpacity(1.0 if active else 0.42)
+            button.setStyleSheet(
+                "QPushButton {"
+                "background: #151b23;"
+                f"border: {'2px solid #38bdf8' if active else '1px solid #30363d'};"
+                "border-radius: 8px;"
+                "padding: 4px;"
+                "}"
+                "QPushButton:hover {"
+                "border: 2px solid #58a6ff;"
+                "}"
+            )
 
     def _current_layout(self) -> SimulatorLayout:
         if self.saved_layout is None:
@@ -740,13 +963,17 @@ class MainWindow(QMainWindow):
             "main_preview": self.brake_lock_button,
             "fuel_preview": self.fuel_lock_button,
             "timing_preview": self.timing_lock_button,
+            "laps_comparison_preview": self.laps_comparison_lock_button,
             "gear_rpm_preview": self.gear_rpm_lock_button,
             "standings_preview": self.standings_lock_button,
             "relatives_preview": self.relatives_lock_button,
             "tyres_damage_preview": self.tyres_damage_lock_button,
+            "track_map_preview": self.track_map_lock_button,
+            "weather_preview": self.weather_lock_button,
             "race_flag_preview": self.race_flag_lock_button,
             "system_clock_preview": self.system_clock_lock_button,
             "ers_preview": self.ers_lock_button,
+            "drs_preview": self.drs_lock_button,
         }.get(instance_id)
 
     def _save_layout(self) -> None:
@@ -785,13 +1012,17 @@ class MainWindow(QMainWindow):
                 ),
                 self._fuel_widget_layout(),
                 self._timing_widget_layout(),
+                self._laps_comparison_widget_layout(),
                 self._gear_rpm_widget_layout(),
                 self._standings_widget_layout(),
                 self._relatives_widget_layout(),
                 self._tyres_damage_widget_layout(),
+                self._track_map_widget_layout(),
+                self._weather_widget_layout(),
                 self._race_flag_widget_layout(),
                 self._system_clock_widget_layout(),
                 self._ers_widget_layout(),
+                self._drs_widget_layout(),
             ],
         )
         layouts = self._saved_layout_profiles()
@@ -986,6 +1217,14 @@ class MainWindow(QMainWindow):
             150,
         )
 
+    def _default_laps_comparison_geometry(self) -> QRect:
+        return QRect(
+            max(40, round((self.screen_geometry.width() - 520) / 2)),
+            405,
+            520,
+            240,
+        )
+
     def _default_gear_rpm_geometry(self) -> QRect:
         return QRect(
             max(40, round((self.screen_geometry.width() - 430) / 2)),
@@ -1018,6 +1257,22 @@ class MainWindow(QMainWindow):
             420,
         )
 
+    def _default_track_map_geometry(self) -> QRect:
+        return QRect(
+            max(40, self.screen_geometry.width() - 340),
+            210,
+            300,
+            300,
+        )
+
+    def _default_weather_geometry(self) -> QRect:
+        return QRect(
+            max(40, self.screen_geometry.width() - 340),
+            530,
+            300,
+            190,
+        )
+
     def _default_race_flag_geometry(self) -> QRect:
         return QRect(
             max(40, round((self.screen_geometry.width() - 430) / 2)),
@@ -1040,6 +1295,14 @@ class MainWindow(QMainWindow):
             max(40, self.screen_geometry.height() - 340),
             150,
             300,
+        )
+
+    def _default_drs_geometry(self) -> QRect:
+        return QRect(
+            max(40, self.screen_geometry.width() - 160),
+            max(40, self.screen_geometry.height() - 180),
+            120,
+            120,
         )
 
     def _set_brake_throttle_visible(self, visible: bool) -> None:
@@ -1145,6 +1408,48 @@ class MainWindow(QMainWindow):
     def _timing_locked(self) -> bool:
         return bool(
             self.timing_lock_button and self.timing_lock_button.isChecked()
+        )
+
+    def _set_laps_comparison_visible(self, visible: bool) -> None:
+        self.overlay_window.set_widget_visible(
+            "laps_comparison_preview",
+            visible and self._widget_is_available("laps_comparison_preview"),
+        )
+
+    def _laps_comparison_visible(self) -> bool:
+        if self.laps_comparison_checkbox is None:
+            return True
+        return self.laps_comparison_checkbox.isChecked()
+
+    def _laps_comparison_widget_layout(self) -> WidgetLayout:
+        geometry = self.overlay_window.widget_geometry("laps_comparison_preview")
+        if geometry is None:
+            raise RuntimeError(
+                "Laps comparison widget is not available in the overlay."
+            )
+
+        return WidgetLayout(
+            widget_id=LapsComparisonWidget.widget_id,
+            x=geometry.x(),
+            y=geometry.y(),
+            width=geometry.width(),
+            height=geometry.height(),
+            visible=self._laps_comparison_visible(),
+            locked=self._laps_comparison_locked(),
+            customization=self._widget_customization("laps_comparison_preview"),
+        )
+
+    def _set_laps_comparison_locked(self, locked: bool) -> None:
+        self._set_widget_locked(
+            "laps_comparison_preview",
+            self.laps_comparison_lock_button,
+            locked,
+        )
+
+    def _laps_comparison_locked(self) -> bool:
+        return bool(
+            self.laps_comparison_lock_button
+            and self.laps_comparison_lock_button.isChecked()
         )
 
     def _set_gear_rpm_visible(self, visible: bool) -> None:
@@ -1294,6 +1599,84 @@ class MainWindow(QMainWindow):
             and self.tyres_damage_lock_button.isChecked()
         )
 
+    def _set_track_map_visible(self, visible: bool) -> None:
+        self.overlay_window.set_widget_visible(
+            "track_map_preview",
+            visible and self._widget_is_available("track_map_preview"),
+        )
+
+    def _track_map_visible(self) -> bool:
+        if self.track_map_checkbox is None:
+            return True
+        return self.track_map_checkbox.isChecked()
+
+    def _track_map_widget_layout(self) -> WidgetLayout:
+        geometry = self.overlay_window.widget_geometry("track_map_preview")
+        if geometry is None:
+            raise RuntimeError("Track map widget is not available in the overlay.")
+        return WidgetLayout(
+            widget_id=TrackMapWidget.widget_id,
+            x=geometry.x(),
+            y=geometry.y(),
+            width=geometry.width(),
+            height=geometry.height(),
+            visible=self._track_map_visible(),
+            locked=self._track_map_locked(),
+            customization=self._widget_customization("track_map_preview"),
+        )
+
+    def _set_track_map_locked(self, locked: bool) -> None:
+        self._set_widget_locked(
+            "track_map_preview",
+            self.track_map_lock_button,
+            locked,
+        )
+
+    def _track_map_locked(self) -> bool:
+        return bool(
+            self.track_map_lock_button
+            and self.track_map_lock_button.isChecked()
+        )
+
+    def _set_weather_visible(self, visible: bool) -> None:
+        self.overlay_window.set_widget_visible(
+            "weather_preview",
+            visible and self._widget_is_available("weather_preview"),
+        )
+
+    def _weather_visible(self) -> bool:
+        if self.weather_checkbox is None:
+            return True
+        return self.weather_checkbox.isChecked()
+
+    def _weather_widget_layout(self) -> WidgetLayout:
+        geometry = self.overlay_window.widget_geometry("weather_preview")
+        if geometry is None:
+            raise RuntimeError("Weather widget is not available in the overlay.")
+        return WidgetLayout(
+            widget_id=WeatherWidget.widget_id,
+            x=geometry.x(),
+            y=geometry.y(),
+            width=geometry.width(),
+            height=geometry.height(),
+            visible=self._weather_visible(),
+            locked=self._weather_locked(),
+            customization=self._widget_customization("weather_preview"),
+        )
+
+    def _set_weather_locked(self, locked: bool) -> None:
+        self._set_widget_locked(
+            "weather_preview",
+            self.weather_lock_button,
+            locked,
+        )
+
+    def _weather_locked(self) -> bool:
+        return bool(
+            self.weather_lock_button
+            and self.weather_lock_button.isChecked()
+        )
+
     def _set_race_flag_visible(self, visible: bool) -> None:
         self.overlay_window.set_widget_visible(
             "race_flag_preview",
@@ -1414,6 +1797,45 @@ class MainWindow(QMainWindow):
             and self.ers_lock_button.isChecked()
         )
 
+    def _set_drs_visible(self, visible: bool) -> None:
+        self.overlay_window.set_widget_visible(
+            "drs_preview",
+            visible and self._widget_is_available("drs_preview"),
+        )
+
+    def _drs_visible(self) -> bool:
+        if self.drs_checkbox is None:
+            return True
+        return self.drs_checkbox.isChecked()
+
+    def _drs_widget_layout(self) -> WidgetLayout:
+        geometry = self.overlay_window.widget_geometry("drs_preview")
+        if geometry is None:
+            raise RuntimeError("DRS widget is not available in the overlay.")
+        return WidgetLayout(
+            widget_id=DrsWidget.widget_id,
+            x=geometry.x(),
+            y=geometry.y(),
+            width=geometry.width(),
+            height=geometry.height(),
+            visible=self._drs_visible(),
+            locked=self._drs_locked(),
+            customization=self._widget_customization("drs_preview"),
+        )
+
+    def _set_drs_locked(self, locked: bool) -> None:
+        self._set_widget_locked(
+            "drs_preview",
+            self.drs_lock_button,
+            locked,
+        )
+
+    def _drs_locked(self) -> bool:
+        return bool(
+            self.drs_lock_button
+            and self.drs_lock_button.isChecked()
+        )
+
     def _set_widget_locked(
         self,
         instance_id: str,
@@ -1500,6 +1922,7 @@ class MainWindow(QMainWindow):
         self.real_telemetry_active = False
         self.telemetry_timeout_timer.stop()
         self.overlay_window.hide()
+        self._sync_game_icon_selection()
         self._sync_preview_vehicle_style()
         self._apply_saved_layout_for_selected_game()
         self._apply_widget_availability()
@@ -1512,7 +1935,9 @@ class MainWindow(QMainWindow):
 
     def _sync_preview_vehicle_style(self) -> None:
         self.preview_provider.set_vehicle_style(
-            "touring" if self._selected_game() == LMU_GAME else "formula"
+            "touring"
+            if self._selected_game() in {IRACING_GAME, LMU_GAME}
+            else "formula"
         )
 
     def _widget_is_available(self, instance_id: str) -> bool:
@@ -1538,6 +1963,37 @@ class MainWindow(QMainWindow):
             )
         if self.udp_group is not None:
             self.udp_group.setVisible(self._selected_game() == F1_25_GAME)
+        if self.widgets_grid_layout is not None:
+            visible_index = 0
+            for instance_id in self.widget_row_order:
+                row = self.widget_rows[instance_id]
+                if row.isHidden():
+                    continue
+                self.widgets_grid_layout.addWidget(
+                    row,
+                    visible_index // WIDGET_CARD_COLUMNS,
+                    visible_index % WIDGET_CARD_COLUMNS,
+                )
+                visible_index += 1
+            self._sync_main_window_height(visible_index)
+
+    def _sync_main_window_height(self, visible_widget_count: int) -> None:
+        rows = max(
+            1,
+            (visible_widget_count + WIDGET_CARD_COLUMNS - 1)
+            // WIDGET_CARD_COLUMNS,
+        )
+        grid_height = rows * WIDGET_CARD_HEIGHT + max(0, rows - 1) * 12
+        game_height = len(GAME_NAMES) * GAME_ICON_HEIGHT + (
+            max(0, len(GAME_NAMES) - 1) * 10
+        )
+        desired_height = max(
+            460,
+            MAIN_WINDOW_BASE_HEIGHT + max(grid_height, game_height),
+        )
+        self.setMinimumHeight(desired_height)
+        if self.height() < desired_height:
+            self.resize(self.width(), desired_height)
 
     @Slot(object)
     def _handle_real_telemetry(self, telemetry: TelemetryData) -> None:
@@ -1568,6 +2024,12 @@ class MainWindow(QMainWindow):
             self._race_flag_visible()
             and self._widget_is_available("race_flag_preview")
             and self.race_flag_active,
+        )
+        self.overlay_window.set_widget_visible(
+            "drs_preview",
+            self._drs_visible()
+            and self._widget_is_available("drs_preview")
+            and telemetry.drs.supported,
         )
 
         if not self.real_telemetry_active:

@@ -37,6 +37,7 @@ COLOR_LABELS = {
     "rpm_high_color": "Shift warning",
     "fastest_lap_color": "Session fastest",
     "personal_best_color": "Personal best",
+    "best_value_color": "Best values",
     "lap_behind_color": "Cars laps behind",
     "lap_ahead_color": "Cars laps ahead",
     "row_even_color": "Even row",
@@ -48,6 +49,10 @@ COLOR_LABELS = {
     "driver_text_color": "Driver text",
     "gap_text_color": "Gap text",
     "header_text_color": "Header text",
+    "map_color": "Track line",
+    "map_outline_color": "Track outline",
+    "player_color": "Player marker",
+    "weather_accent_color": "Weather accent",
 }
 
 STANDINGS_COLUMN_LABELS = {
@@ -72,6 +77,10 @@ BRAKE_THROTTLE_SIZE_SETTINGS = (
     ("brake_width", "Brake column width", 32, 120),
     ("brake_bar_width", "Brake bar width", 8, 48),
     ("gear_size", "Gear size", 36, 160),
+    ("rpm_led_size", "LED size", 4, 28),
+    ("rpm_led_spacing", "LED spacing", 0, 36),
+    ("rpm_led_height", "LED row height", 8, 56),
+    ("rpm_led_margin", "LED inner margin", 0, 48),
     ("steering_size", "Steering wheel size", 36, 160),
     ("speed_width", "Speed width", 50, 180),
     ("speed_font_size", "Speed font size", 8, 36),
@@ -85,8 +94,10 @@ BOOLEAN_LABELS = {
     "show_throttle": "Throttle",
     "show_brake": "Brake",
     "show_gear": "Gear",
+    "show_rpm_leds": "RPM LEDs",
     "show_steering": "Steering wheel",
     "show_speed": "Speed",
+    "show_track_name": "Track name",
     "show_driver": "Driver",
     "show_tyre": "Tyre",
     "show_gap": "Gap",
@@ -94,6 +105,9 @@ BOOLEAN_LABELS = {
     "show_last_lap": "Last lap",
     "show_lap_deltas": "Last 3 lap comparisons",
     "show_pit_stop": "Pit stop",
+    "keep_updating_map": "Keep updating saved map",
+    "update_map_only_with_faster_lap": "Update only with faster valid lap",
+    "show_weather_forecast": "Forecast",
 }
 
 INTEGER_SETTINGS = {
@@ -108,7 +122,10 @@ INTEGER_SETTINGS = {
     "relative_driver_font_size": ("Driver text size", 8, 48, " px"),
     "relative_gap_font_size": ("Gap text size", 8, 48, " px"),
     "relative_gap_width": ("Gap width", 36, 160, " px"),
+    "relative_gap_decimals": ("Gap decimals", 0, 4, ""),
     "row_height": ("Row height", 24, 80, " px"),
+    "marker_size": ("Car marker size", 7, 40, " px"),
+    "visible_laps": ("Displayed laps", 3, 10, ""),
 }
 
 BRAKE_THROTTLE_SIZE_SETTINGS_BY_KEY = {
@@ -301,6 +318,17 @@ class WidgetCustomizationDialog(QDialog):
                 "brake_line_color",
             ),
             ("Gear", "show_gear", ("gear_size",), None),
+            (
+                "RPM LEDs",
+                "show_rpm_leds",
+                (
+                    "rpm_led_size",
+                    "rpm_led_spacing",
+                    "rpm_led_height",
+                    "rpm_led_margin",
+                ),
+                None,
+            ),
             ("Steering wheel", "show_steering", ("steering_size",), None),
             ("Speed", "show_speed", ("speed_width",), None),
         ):
@@ -397,8 +425,9 @@ class WidgetCustomizationDialog(QDialog):
             ),
             (
                 "Lap highlights",
-                ("fastest_lap_color", "personal_best_color"),
+                ("fastest_lap_color", "personal_best_color", "best_value_color"),
             ),
+            ("Laps comparison", ("visible_laps",)),
             (
                 "Relative rows",
                 (
@@ -424,7 +453,12 @@ class WidgetCustomizationDialog(QDialog):
             ),
             (
                 "Relative gap",
-                ("gap_text_color", "relative_gap_width", "relative_gap_font_size"),
+                (
+                    "gap_text_color",
+                    "relative_gap_width",
+                    "relative_gap_font_size",
+                    "relative_gap_decimals",
+                ),
             ),
             (
                 "Relative header",
@@ -432,6 +466,24 @@ class WidgetCustomizationDialog(QDialog):
             ),
             ("Relative lap colors", ("lap_behind_color", "lap_ahead_color")),
             ("Temperature unit", ("temperature_fahrenheit",)),
+            (
+                "Track map",
+                (
+                    "map_color",
+                    "map_outline_color",
+                    "player_color",
+                    "lap_behind_color",
+                    "lap_ahead_color",
+                    "marker_size",
+                    "show_track_name",
+                    "keep_updating_map",
+                    "update_map_only_with_faster_lap",
+                ),
+            ),
+            (
+                "Weather",
+                ("weather_accent_color", "show_weather_forecast"),
+            ),
         ):
             self._add_component_separator(form, name, keys)
             for key in keys:

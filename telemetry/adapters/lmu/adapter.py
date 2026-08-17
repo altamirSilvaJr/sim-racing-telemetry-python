@@ -10,10 +10,15 @@ import time
 from telemetry.adapters.lmu.reader import LmuSharedMemorySnapshot
 from telemetry.models import (
     CarConditionData,
+    RelativeEntry,
+    RelativesData,
     StandingEntry,
     StandingsData,
     TelemetryData,
+    TrackMapData,
+    TrackMapVehicle,
     TyreCondition,
+    WeatherData,
 )
 
 
@@ -44,6 +49,7 @@ class LmuTelemetryAdapter:
         self._last_session_best_sectors = (0.0, 0.0, 0.0)
         self._lap_history: dict[str, deque[tuple[int, float]]] = {}
         self._last_scored_lap: dict[str, int] = {}
+        self._track_length_estimate = 0.0
 
     def convert(self, snapshot: LmuSharedMemorySnapshot) -> TelemetryData:
         self._reset_if_new_session(snapshot)
@@ -139,6 +145,9 @@ class LmuTelemetryAdapter:
             session_active=session_active,
             game_paused=game_paused,
             standings=self._standings_snapshot(snapshot),
+            relatives=self._relatives_snapshot(snapshot, current_lap_time),
+            track_map=self._track_map_snapshot(snapshot),
+            weather=self._weather_snapshot(snapshot),
             car_condition=CarConditionData(
                 tyres=tuple(
                     TyreCondition(
@@ -167,6 +176,92 @@ class LmuTelemetryAdapter:
                 body_damage_zones=self._touring_damage_zones(
                     snapshot.body_damage_zones
                 ),
+            ),
+        )
+
+    def _weather_snapshot(self, snapshot: LmuSharedMemorySnapshot) -> WeatherData:
+        raining = self._percent(snapshot.raining)
+        wetness = self._percent(snapshot.avg_path_wetness)
+        cloud_cover = self._cloud_cover_percent(snapshot.cloud_coverage)
+        wind_speed = math.sqrt(
+            snapshot.wind_x**2 + snapshot.wind_y**2 + snapshot.wind_z**2
+        )
+        condition = self._weather_condition(raining, wetness, cloud_cover)
+        return WeatherData(
+            condition=condition,
+            air_temp_c=snapshot.ambient_temp_c,
+            track_temp_c=snapshot.track_temp_c,
+            rain_intensity_percent=raining,
+            track_wetness_percent=wetness,
+            wind_speed_mps=wind_speed,
+            wind_direction_degrees=(
+                math.degrees(math.atan2(snapshot.wind_x, snapshot.wind_z)) % 360.0
+                if wind_speed > 0
+                else math.nan
+            ),
+            cloud_cover_percent=cloud_cover,
+        )
+
+    @staticmethod
+    def _percent(value: float) -> float:
+        if not math.isfinite(value):
+            return math.nan
+        return min(100.0, max(0.0, value * 100.0 if value <= 1.0 else value))
+
+    @staticmethod
+    def _cloud_cover_percent(value: int) -> float:
+        return min(100.0, max(0.0, float(value)))
+
+    @staticmethod
+    def _weather_condition(
+        rain_percent: float,
+        wetness_percent: float,
+        cloud_cover_percent: float,
+    ) -> str:
+        if rain_percent >= 70:
+            return "heavy_rain"
+        if rain_percent > 1:
+            return "light_rain"
+        if wetness_percent >= 20:
+            return "wet"
+        if cloud_cover_percent >= 75:
+            return "overcast"
+        if cloud_cover_percent >= 35:
+            return "light_cloud"
+        return "clear"
+
+    def _track_map_snapshot(
+        self,
+        snapshot: LmuSharedMemorySnapshot,
+    ) -> TrackMapData:
+        entries = [
+            entry
+            for entry in snapshot.scoring_entries
+            if entry.overall_position > 0
+        ]
+        track_length = max(
+            (entry.lap_distance for entry in entries if entry.lap_distance > 0),
+            default=0.0,
+        )
+        return TrackMapData(
+            game="lmu",
+            track_name=snapshot.track_name,
+            session_id=snapshot.session_id,
+            lap_number=snapshot.lap_number,
+            lap_valid=not snapshot.lap_invalidated,
+            track_length=track_length,
+            vehicles=tuple(
+                TrackMapVehicle(
+                    position=entry.overall_position,
+                    driver_name=entry.driver_name,
+                    vehicle_class=entry.vehicle_class,
+                    lap_distance=max(0.0, entry.lap_distance),
+                    total_laps=max(0, entry.total_laps),
+                    world_x=entry.world_x,
+                    world_y=entry.world_y,
+                    is_player=entry.is_player,
+                )
+                for entry in entries
             ),
         )
 
@@ -234,13 +329,8 @@ class LmuTelemetryAdapter:
             for entry in entries
             if entry.vehicle_class == player_class
         ]
-        class_entries.sort(
-            key=lambda entry: (
-                -entry.total_laps,
-                -entry.lap_distance,
-                entry.overall_position,
-            )
-        )
+        session_name = self._session_name(snapshot.session_id)
+        class_entries.sort(key=self._standings_sort_key(session_name))
         self._update_lap_history(class_entries)
         fastest_lap = min(
             (
@@ -311,7 +401,7 @@ class LmuTelemetryAdapter:
                     remaining_seconds / leader_lap_time
                 )
         return StandingsData(
-            session_name=self._session_name(snapshot.session_id),
+            session_name=session_name,
             category=player_class or "LMU",
             car_count=len(class_entries),
             current_lap=current_lap,
@@ -322,6 +412,88 @@ class LmuTelemetryAdapter:
             estimated_laps_remaining=estimated_laps_remaining,
             timed_race=timed_race,
             entries=tuple(standings_entries),
+        )
+
+    @staticmethod
+    def _standings_sort_key(session_name: str):
+        if session_name != "RACE":
+            return lambda entry: (
+                entry.best_lap_time <= 0,
+                entry.best_lap_time if entry.best_lap_time > 0 else math.inf,
+                entry.overall_position if entry.overall_position > 0 else 999,
+            )
+        return lambda entry: (
+            -entry.total_laps,
+            -entry.lap_distance,
+            entry.overall_position,
+        )
+
+    def _relatives_snapshot(
+        self,
+        snapshot: LmuSharedMemorySnapshot,
+        current_lap_time: float,
+    ) -> RelativesData:
+        entries = [
+            entry
+            for entry in snapshot.scoring_entries
+            if entry.overall_position > 0
+        ]
+        player = next((entry for entry in entries if entry.is_player), None)
+        track_length = self._estimated_track_length(entries)
+        if player is None or track_length <= 1.0:
+            return RelativesData()
+
+        reference_lap = (
+            player.estimated_lap_time
+            or player.best_lap_time
+            or player.last_lap_time
+            or snapshot.best_lap_time
+            or snapshot.last_lap_time
+            or self._projected_current_lap_time(
+                current_lap_time,
+                player.lap_distance,
+                track_length,
+            )
+        )
+        player_total = player.total_laps + self._lap_fraction(
+            player.lap_distance,
+            track_length,
+        )
+        relatives: list[RelativeEntry] = []
+        for entry in entries:
+            raw_delta = (
+                entry.total_laps
+                + self._lap_fraction(entry.lap_distance, track_length)
+                - player_total
+            )
+            wrapped_delta = (
+                0.0 if entry.is_player else self._wrap_lap_delta(raw_delta)
+            )
+            time_to_player = self._relative_time_gap(
+                entry,
+                player,
+                wrapped_delta,
+                reference_lap,
+            )
+            sortable_distance = (
+                time_to_player / reference_lap
+                if reference_lap > 0
+                else wrapped_delta
+            )
+            relatives.append(
+                RelativeEntry(
+                    position=entry.overall_position,
+                    driver_name=entry.driver_name,
+                    distance_to_player=sortable_distance,
+                    time_to_player=time_to_player,
+                    lap_difference=entry.total_laps - player.total_laps,
+                    is_player=entry.is_player,
+                )
+            )
+        return RelativesData(
+            entries=tuple(
+                sorted(relatives, key=lambda entry: entry.distance_to_player)
+            )
         )
 
     @staticmethod
@@ -360,6 +532,65 @@ class LmuTelemetryAdapter:
         if leader.last_lap_time > 0:
             return leader.last_lap_time
         return max(0.0, leader.best_lap_time)
+
+    def _estimated_track_length(self, entries) -> float:
+        current_max = max(
+            (entry.lap_distance for entry in entries if entry.lap_distance > 1.0),
+            default=0.0,
+        )
+        self._track_length_estimate = max(self._track_length_estimate, current_max)
+        return self._track_length_estimate
+
+    @staticmethod
+    def _lap_fraction(lap_distance: float, track_length: float) -> float:
+        if track_length <= 0:
+            return 0.0
+        return min(1.0, max(0.0, lap_distance / track_length))
+
+    @staticmethod
+    def _wrap_lap_delta(delta: float) -> float:
+        return ((delta + 0.5) % 1.0) - 0.5
+
+    @classmethod
+    def _relative_time_gap(
+        cls,
+        entry,
+        player,
+        wrapped_delta: float,
+        reference_lap: float,
+    ) -> float:
+        if entry.is_player:
+            return 0.0
+        if (
+            reference_lap > 0
+            and entry.time_into_lap > 0
+            and player.time_into_lap > 0
+        ):
+            return cls._wrap_time_delta(
+                entry.time_into_lap - player.time_into_lap,
+                reference_lap,
+            )
+        return wrapped_delta * reference_lap if reference_lap > 0 else 0.0
+
+    @staticmethod
+    def _wrap_time_delta(delta: float, reference_lap: float) -> float:
+        if reference_lap <= 0:
+            return delta
+        return ((delta + reference_lap / 2.0) % reference_lap) - (
+            reference_lap / 2.0
+        )
+
+    @classmethod
+    def _projected_current_lap_time(
+        cls,
+        current_lap_time: float,
+        lap_distance: float,
+        track_length: float,
+    ) -> float:
+        progress = cls._lap_fraction(lap_distance, track_length)
+        if current_lap_time <= 0 or progress <= 0.01:
+            return 0.0
+        return current_lap_time / progress
 
     @staticmethod
     def _gap_to_ahead(entry, ahead) -> tuple[float, int]:

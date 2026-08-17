@@ -606,7 +606,7 @@ class TyresDamageWidget(BaseWidget):
         else:
             temperature = tyre.temperature_c
             unit = "°C"
-        temperature_text = f"{temperature:.0f}{unit}"
+        temperature_text = f"{temperature:.1f}{unit}"
         wear_text = f"{tyre.wear_percent:.0f}%"
         if wear_first:
             return f"{wear_text}\n{temperature_text}"

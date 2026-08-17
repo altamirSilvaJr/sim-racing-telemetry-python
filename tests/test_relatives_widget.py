@@ -93,6 +93,7 @@ class RelativesWidgetTest(unittest.TestCase):
                 "relative_driver_font_size": 19,
                 "relative_gap_font_size": 20,
                 "relative_gap_width": 80,
+                "relative_gap_decimals": 1,
             }
         )
 
@@ -101,6 +102,7 @@ class RelativesWidgetTest(unittest.TestCase):
         self.assertEqual(widget.customization()["driver_text_color"], "#abcdef")
         self.assertEqual(widget.customization()["relative_row_height"], 42)
         self.assertEqual(widget.customization()["relative_gap_width"], 80)
+        self.assertEqual(widget.customization()["relative_gap_decimals"], 1)
 
     def test_lap_difference_colors_are_only_used_during_race(self) -> None:
         widget = RelativesWidget()
@@ -143,11 +145,22 @@ class RelativesWidgetTest(unittest.TestCase):
         self.assertIn("drawRect", source)
         self.assertNotIn("drawPolygon", source)
 
+    def test_rows_use_standings_like_rounded_background(self) -> None:
+        source = inspect.getsource(RelativesWidget._draw_entry)
+
+        self.assertIn("drawRoundedRect", source)
+        self.assertIn("vertical_padding", source)
+        self.assertIn("row_gap", source)
+
     def test_formats_signed_time_gap(self) -> None:
         self.assertEqual(_format_relative_time(0.842), "+0.842")
         self.assertEqual(_format_relative_time(-12.3456), "-12.346")
         self.assertEqual(_format_relative_time(65.25), "+1:05.250")
         self.assertEqual(_format_relative_time(0.0), "0.000")
+        self.assertEqual(_format_relative_time(0.842, 1), "+0.8")
+        self.assertEqual(_format_relative_time(-12.3456, 2), "-12.35")
+        self.assertEqual(_format_relative_time(65.25, 1), "+1:05.2")
+        self.assertEqual(_format_relative_time(12.3456, 0), "+12")
 
     def test_table_font_scales_with_widget(self) -> None:
         widget = RelativesWidget()

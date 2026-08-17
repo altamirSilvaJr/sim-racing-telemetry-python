@@ -8,11 +8,17 @@ import math
 import time
 
 from telemetry.models import (
+    CarConditionData,
+    DrsData,
     RelativeEntry,
     RelativesData,
     StandingEntry,
     StandingsData,
     TelemetryData,
+    TrackMapData,
+    TrackMapVehicle,
+    TyreCondition,
+    WeatherData,
 )
 
 
@@ -33,6 +39,7 @@ class IRacingStandingDriverSnapshot:
     is_player: bool = False
     lap_distance_percent: float = 0.0
     estimated_lap_time: float = 0.0
+    tyre_compound: str = ""
 
 
 @dataclass(frozen=True, slots=True)
@@ -49,6 +56,8 @@ class IRacingSnapshot:
     total_seconds: float = 0.0
     remaining_seconds: float = 0.0
     timed_race: bool = False
+    track_name: str = ""
+    track_length_meters: float = 0.0
     drivers: tuple[IRacingStandingDriverSnapshot, ...] = ()
     relative_drivers: tuple[IRacingStandingDriverSnapshot, ...] = ()
     current_lap_time: float = 0.0
@@ -58,11 +67,31 @@ class IRacingSnapshot:
     lap_distance_percent: float = 0.0
     sector_boundaries: tuple[float, float] = (1 / 3, 2 / 3)
     gear: int = 0
+    engine_rpm: float = 0.0
+    rpm_warning_percent: int = 0
     steering: float = 0.0
     steering_angle_degrees: float = 0.0
     speed_kph: float = 0.0
     fuel_litres: float = 0.0
     fuel_capacity_litres: float = 0.0
+    player_completed_laps: int = 0
+    drs_status: int = 0
+    drs_supported: bool = True
+    player_world_x: float = math.nan
+    player_world_y: float = math.nan
+    air_temp_c: float = math.nan
+    track_temp_c: float = math.nan
+    track_wetness_percent: float = math.nan
+    wind_speed_mps: float = math.nan
+    wind_direction_degrees: float = math.nan
+    humidity_percent: float = math.nan
+    fog_percent: float = math.nan
+    precipitation_percent: float = math.nan
+    cloud_cover_percent: float = math.nan
+    declared_wet: bool = False
+    weather_condition: str = "unknown"
+    tyre_temperatures_c: tuple[float, float, float, float] = (0.0, 0.0, 0.0, 0.0)
+    tyre_wear_percent: tuple[float, float, float, float] = (0.0, 0.0, 0.0, 0.0)
 
 
 class IRacingTelemetryAdapter:
@@ -109,6 +138,7 @@ class IRacingTelemetryAdapter:
             fuel_capacity=max(0.0, snapshot.fuel_capacity_litres),
             fuel_unit="L",
             previous_lap_time=max(0.0, snapshot.last_lap_time),
+            previous_lap_number=max(0, snapshot.player_completed_laps),
             previous_lap_delta_to_best=snapshot.live_delta_to_session_best,
             current_sector_times=sector_times,
             completed_sectors=completed_sectors,
@@ -116,10 +146,71 @@ class IRacingTelemetryAdapter:
             session_best_sector_times=(0.0, 0.0, 0.0),
             speed_kph=max(0, round(snapshot.speed_kph)),
             gear=snapshot.gear,
+            engine_rpm=max(0, round(snapshot.engine_rpm)),
+            rpm_warning_percent=min(100, max(0, snapshot.rpm_warning_percent)),
             session_active=snapshot.session_active,
             standings=self._standings(snapshot),
             relatives=self._relatives(snapshot),
+            track_map=self._track_map(snapshot),
+            weather=self._weather(snapshot),
+            car_condition=CarConditionData(
+                tyres=tuple(
+                    TyreCondition(
+                        temperature_c=temperature,
+                        wear_percent=wear,
+                    )
+                    for temperature, wear in zip(
+                        snapshot.tyre_temperatures_c,
+                        snapshot.tyre_wear_percent,
+                    )
+                ),
+                vehicle_style="touring",
+            ),
+            drs=DrsData(
+                self._drs_state(snapshot.drs_status),
+                supported=snapshot.drs_supported,
+            ),
         )
+
+    def _weather(self, snapshot: IRacingSnapshot) -> WeatherData:
+        condition = self._weather_condition(snapshot)
+        if condition == "clear" and snapshot.weather_condition != "unknown":
+            condition = snapshot.weather_condition
+        return WeatherData(
+            condition=condition,
+            air_temp_c=snapshot.air_temp_c,
+            track_temp_c=snapshot.track_temp_c,
+            precipitation_percent=snapshot.precipitation_percent,
+            track_wetness_percent=snapshot.track_wetness_percent,
+            wind_speed_mps=snapshot.wind_speed_mps,
+            wind_direction_degrees=snapshot.wind_direction_degrees,
+            humidity_percent=snapshot.humidity_percent,
+            fog_percent=snapshot.fog_percent,
+            cloud_cover_percent=snapshot.cloud_cover_percent,
+            declared_wet=snapshot.declared_wet,
+        )
+
+    @staticmethod
+    def _weather_condition(snapshot: IRacingSnapshot) -> str:
+        if snapshot.precipitation_percent > 1:
+            if snapshot.precipitation_percent >= 70:
+                return "heavy_rain"
+            return "light_rain"
+        if snapshot.track_wetness_percent >= 20:
+            return "wet"
+        if snapshot.cloud_cover_percent >= 75:
+            return "overcast"
+        if snapshot.cloud_cover_percent >= 35:
+            return "light_cloud"
+        return "clear"
+
+    @staticmethod
+    def _drs_state(status: int) -> str:
+        if status == 3:
+            return "active"
+        if status == 2:
+            return "available"
+        return "unavailable"
 
     def _reset_for_session(self, identity: tuple[int, int]) -> None:
         if self._session_identity == identity:
@@ -265,11 +356,7 @@ class IRacingTelemetryAdapter:
     def _standings(self, snapshot: IRacingSnapshot) -> StandingsData:
         drivers = sorted(
             snapshot.drivers,
-            key=lambda driver: (
-                driver.class_position if driver.class_position > 0 else 999,
-                driver.position if driver.position > 0 else 999,
-                driver.car_idx,
-            ),
+            key=self._standings_sort_key(snapshot.session_name),
         )
         player = next((driver for driver in drivers if driver.is_player), None)
         fastest_lap = min(
@@ -289,6 +376,7 @@ class IRacingTelemetryAdapter:
                     gap_to_ahead=gap,
                     fastest_lap_time=driver.best_lap_time,
                     last_lap_time=driver.last_lap_time,
+                    tyre_compound=driver.tyre_compound,
                     lap_deltas_to_player=self._lap_deltas(
                         driver.car_idx,
                         player.car_idx if player is not None else -1,
@@ -323,6 +411,20 @@ class IRacingTelemetryAdapter:
             estimated_laps_remaining=estimated_laps,
             timed_race=snapshot.timed_race,
             entries=tuple(entries),
+        )
+
+    @staticmethod
+    def _standings_sort_key(session_name: str):
+        if session_name != "RACE":
+            return lambda driver: (
+                driver.best_lap_time <= 0,
+                driver.best_lap_time if driver.best_lap_time > 0 else math.inf,
+                driver.car_idx,
+            )
+        return lambda driver: (
+            driver.class_position if driver.class_position > 0 else 999,
+            driver.position if driver.position > 0 else 999,
+            driver.car_idx,
         )
 
     @staticmethod
@@ -408,6 +510,47 @@ class IRacingTelemetryAdapter:
                 sorted(entries, key=lambda entry: entry.distance_to_player)
             )
         )
+
+    def _track_map(self, snapshot: IRacingSnapshot) -> TrackMapData:
+        vehicles: list[TrackMapVehicle] = []
+        track_length = max(0.0, snapshot.track_length_meters)
+        for driver in snapshot.relative_drivers or snapshot.drivers:
+            lap_pct = self._valid_lap_pct(driver.lap_distance_percent)
+            world_x = math.nan
+            world_y = math.nan
+            if driver.is_player:
+                world_x = snapshot.player_world_x
+                world_y = snapshot.player_world_y
+            vehicles.append(
+                TrackMapVehicle(
+                    position=(
+                        driver.class_position
+                        if driver.class_position > 0
+                        else driver.position
+                    ),
+                    driver_name=driver.driver_name,
+                    vehicle_class=driver.category,
+                    lap_distance=lap_pct * track_length if track_length else lap_pct,
+                    total_laps=driver.completed_laps,
+                    world_x=world_x,
+                    world_y=world_y,
+                    is_player=driver.is_player,
+                )
+            )
+        return TrackMapData(
+            game="iracing",
+            track_name=snapshot.track_name,
+            session_id=self._iracing_session_id(snapshot.session_identity),
+            lap_number=max(0, snapshot.current_lap),
+            lap_valid=True,
+            track_length=track_length or 1.0,
+            vehicles=tuple(vehicles),
+        )
+
+    @staticmethod
+    def _iracing_session_id(identity: tuple[int, int]) -> int:
+        subsession_id, session_num = identity
+        return max(0, subsession_id) * 100 + max(0, session_num)
 
     @staticmethod
     def _valid_lap_pct(value: float) -> float:
