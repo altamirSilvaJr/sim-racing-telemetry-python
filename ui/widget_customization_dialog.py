@@ -53,6 +53,14 @@ COLOR_LABELS = {
     "map_outline_color": "Track outline",
     "player_color": "Player marker",
     "weather_accent_color": "Weather accent",
+    "reference_throttle_color": "Reference throttle",
+    "current_throttle_color": "Current throttle",
+    "reference_brake_color": "Reference brake",
+    "current_brake_color": "Current brake",
+    "reference_speed_color": "Reference speed",
+    "current_speed_color": "Current speed",
+    "gear_color": "Gear",
+    "cursor_color": "Progress cursor",
 }
 
 STANDINGS_COLUMN_LABELS = {
@@ -108,11 +116,13 @@ BOOLEAN_LABELS = {
     "keep_updating_map": "Keep updating saved map",
     "update_map_only_with_faster_lap": "Update only with faster valid lap",
     "show_weather_forecast": "Forecast",
+    "auto_save_reference": "Auto-save valid reference lap",
 }
 
 INTEGER_SETTINGS = {
     "leader_rows": ("Rows below leader", 0, 20, ""),
     "player_rows": ("Rows around player", 0, 10, ""),
+    "other_class_rows": ("Rows from other classes", 0, 20, ""),
     "relative_rows_ahead": ("Cars ahead", 1, 5, ""),
     "relative_rows_behind": ("Cars behind", 1, 5, ""),
     "relative_row_height": ("Row height", 18, 80, " px"),
@@ -126,6 +136,7 @@ INTEGER_SETTINGS = {
     "row_height": ("Row height", 24, 80, " px"),
     "marker_size": ("Car marker size", 7, 40, " px"),
     "visible_laps": ("Displayed laps", 3, 10, ""),
+    "lap_graph_width": ("Graph width", 320, 1400, " px"),
 }
 
 BRAKE_THROTTLE_SIZE_SETTINGS_BY_KEY = {
@@ -374,7 +385,7 @@ class WidgetCustomizationDialog(QDialog):
                 )
 
     def _add_standings_controls(self, form: QFormLayout) -> None:
-        for key in ("leader_rows", "player_rows", "row_height"):
+        for key in ("leader_rows", "player_rows", "other_class_rows", "row_height"):
             if key in INTEGER_SETTINGS:
                 label, minimum, maximum, suffix = INTEGER_SETTINGS[key]
                 self._add_integer_control(
@@ -483,6 +494,21 @@ class WidgetCustomizationDialog(QDialog):
             (
                 "Weather",
                 ("weather_accent_color", "show_weather_forecast"),
+            ),
+            (
+                "Phantom lap",
+                (
+                    "lap_graph_width",
+                    "reference_throttle_color",
+                    "current_throttle_color",
+                    "reference_brake_color",
+                    "current_brake_color",
+                    "reference_speed_color",
+                    "current_speed_color",
+                    "gear_color",
+                    "cursor_color",
+                    "auto_save_reference",
+                ),
             ),
         ):
             self._add_component_separator(form, name, keys)

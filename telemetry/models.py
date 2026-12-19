@@ -15,6 +15,7 @@ class StandingEntry:
     gap_to_ahead: float
     fastest_lap_time: float
     last_lap_time: float
+    vehicle_class: str = ""
     tyre_compound: str = ""
     lap_deltas_to_player: tuple[float | None, ...] = ()
     last_pit_stop_lap: int = 0

@@ -48,6 +48,7 @@ from widgets import (
     FuelWidget,
     GearRpmWidget,
     LapsComparisonWidget,
+    PhantomLapWidget,
     RaceFlagWidget,
     RelativesWidget,
     StandingsWidget,
@@ -58,6 +59,7 @@ from widgets import (
     WeatherWidget,
     WidgetManager,
 )
+from widgets.phantom_lap_widget import write_phantom_debug
 
 
 TELEMETRY_TIMEOUT_MS = 10_000
@@ -103,6 +105,7 @@ AVAILABLE_WIDGETS_BY_GAME = {
         "fuel_preview",
         "timing_preview",
         "laps_comparison_preview",
+        "phantom_lap_preview",
         "gear_rpm_preview",
         "standings_preview",
         "relatives_preview",
@@ -190,6 +193,8 @@ class MainWindow(QMainWindow):
         self.widget_manager.register(FuelWidget)
         self.widget_manager.register(TimingWidget)
         self.widget_manager.register(LapsComparisonWidget)
+        self.widget_manager.register(PhantomLapWidget)
+        write_phantom_debug("main window registered Phantom Lap widget")
         self.widget_manager.register(GearRpmWidget)
         self.widget_manager.register(RaceFlagWidget)
         self.widget_manager.register(StandingsWidget)
@@ -206,6 +211,7 @@ class MainWindow(QMainWindow):
         self.fuel_checkbox: QCheckBox | None = None
         self.timing_checkbox: QCheckBox | None = None
         self.laps_comparison_checkbox: QCheckBox | None = None
+        self.phantom_lap_checkbox: QCheckBox | None = None
         self.gear_rpm_checkbox: QCheckBox | None = None
         self.standings_checkbox: QCheckBox | None = None
         self.relatives_checkbox: QCheckBox | None = None
@@ -220,6 +226,7 @@ class MainWindow(QMainWindow):
         self.fuel_lock_button: QPushButton | None = None
         self.timing_lock_button: QPushButton | None = None
         self.laps_comparison_lock_button: QPushButton | None = None
+        self.phantom_lap_lock_button: QPushButton | None = None
         self.gear_rpm_lock_button: QPushButton | None = None
         self.standings_lock_button: QPushButton | None = None
         self.relatives_lock_button: QPushButton | None = None
@@ -234,6 +241,7 @@ class MainWindow(QMainWindow):
         self.fuel_edit_button: QPushButton | None = None
         self.timing_edit_button: QPushButton | None = None
         self.laps_comparison_edit_button: QPushButton | None = None
+        self.phantom_lap_edit_button: QPushButton | None = None
         self.gear_rpm_edit_button: QPushButton | None = None
         self.standings_edit_button: QPushButton | None = None
         self.relatives_edit_button: QPushButton | None = None
@@ -285,6 +293,7 @@ class MainWindow(QMainWindow):
             "fuel_preview",
             "timing_preview",
             "laps_comparison_preview",
+            "phantom_lap_preview",
             "gear_rpm_preview",
             "standings_preview",
             "relatives_preview",
@@ -301,6 +310,10 @@ class MainWindow(QMainWindow):
                     TELEMETRY_UPDATED_EVENT,
                     widget.update_data,
                 )
+                if instance_id == "phantom_lap_preview":
+                    write_phantom_debug(
+                        "main window subscribed Phantom Lap to telemetry updates"
+                    )
         if self._start_udp_listener_on_launch:
             self._start_selected_telemetry_source()
         else:
@@ -424,6 +437,20 @@ class MainWindow(QMainWindow):
         self.laps_comparison_checkbox = laps_comparison
         self.laps_comparison_edit_button = laps_comparison_edit
         self.laps_comparison_lock_button = laps_comparison_lock
+
+        phantom_lap, phantom_lap_edit, phantom_lap_lock = (
+            self._build_widget_row(
+                group,
+                "Phantom Lap",
+                PhantomLapWidget.widget_id,
+                "phantom_lap_preview",
+                self._set_phantom_lap_visible,
+                self._set_phantom_lap_locked,
+            )
+        )
+        self.phantom_lap_checkbox = phantom_lap
+        self.phantom_lap_edit_button = phantom_lap_edit
+        self.phantom_lap_lock_button = phantom_lap_lock
 
         gear_rpm, gear_rpm_edit, gear_rpm_lock = self._build_widget_row(
             group,
@@ -554,6 +581,7 @@ class MainWindow(QMainWindow):
             fuel.parentWidget(),
             timing.parentWidget(),
             laps_comparison.parentWidget(),
+            phantom_lap.parentWidget(),
             gear_rpm.parentWidget(),
             standings.parentWidget(),
             relatives.parentWidget(),
@@ -704,6 +732,11 @@ class MainWindow(QMainWindow):
                 "laps_comparison_preview",
                 LapsComparisonWidget,
                 self._default_laps_comparison_geometry(),
+            ),
+            (
+                "phantom_lap_preview",
+                PhantomLapWidget,
+                self._default_phantom_lap_geometry(),
             ),
             (
                 "gear_rpm_preview",
@@ -964,6 +997,7 @@ class MainWindow(QMainWindow):
             "fuel_preview": self.fuel_lock_button,
             "timing_preview": self.timing_lock_button,
             "laps_comparison_preview": self.laps_comparison_lock_button,
+            "phantom_lap_preview": self.phantom_lap_lock_button,
             "gear_rpm_preview": self.gear_rpm_lock_button,
             "standings_preview": self.standings_lock_button,
             "relatives_preview": self.relatives_lock_button,
@@ -1013,6 +1047,7 @@ class MainWindow(QMainWindow):
                 self._fuel_widget_layout(),
                 self._timing_widget_layout(),
                 self._laps_comparison_widget_layout(),
+                self._phantom_lap_widget_layout(),
                 self._gear_rpm_widget_layout(),
                 self._standings_widget_layout(),
                 self._relatives_widget_layout(),
@@ -1223,6 +1258,14 @@ class MainWindow(QMainWindow):
             405,
             520,
             240,
+        )
+
+    def _default_phantom_lap_geometry(self) -> QRect:
+        return QRect(
+            max(40, round((self.screen_geometry.width() - 640) / 2)),
+            405,
+            640,
+            260,
         )
 
     def _default_gear_rpm_geometry(self) -> QRect:
@@ -1450,6 +1493,48 @@ class MainWindow(QMainWindow):
         return bool(
             self.laps_comparison_lock_button
             and self.laps_comparison_lock_button.isChecked()
+        )
+
+    def _set_phantom_lap_visible(self, visible: bool) -> None:
+        self.overlay_window.set_widget_visible(
+            "phantom_lap_preview",
+            visible and self._widget_is_available("phantom_lap_preview"),
+        )
+
+    def _phantom_lap_visible(self) -> bool:
+        if self.phantom_lap_checkbox is None:
+            return True
+        return self.phantom_lap_checkbox.isChecked()
+
+    def _phantom_lap_widget_layout(self) -> WidgetLayout:
+        geometry = self.overlay_window.widget_geometry("phantom_lap_preview")
+        if geometry is None:
+            raise RuntimeError(
+                "Phantom lap widget is not available in the overlay."
+            )
+
+        return WidgetLayout(
+            widget_id=PhantomLapWidget.widget_id,
+            x=geometry.x(),
+            y=geometry.y(),
+            width=geometry.width(),
+            height=geometry.height(),
+            visible=self._phantom_lap_visible(),
+            locked=self._phantom_lap_locked(),
+            customization=self._widget_customization("phantom_lap_preview"),
+        )
+
+    def _set_phantom_lap_locked(self, locked: bool) -> None:
+        self._set_widget_locked(
+            "phantom_lap_preview",
+            self.phantom_lap_lock_button,
+            locked,
+        )
+
+    def _phantom_lap_locked(self) -> bool:
+        return bool(
+            self.phantom_lap_lock_button
+            and self.phantom_lap_lock_button.isChecked()
         )
 
     def _set_gear_rpm_visible(self, visible: bool) -> None:

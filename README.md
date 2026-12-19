@@ -97,6 +97,7 @@ leituras refletem dados de box/garage.
 | Fuel | Sim | Sim | Sim |
 | Timing | Sim | Sim | Sim |
 | Laps Comparison | Sim | Sim | Sim |
+| Phantom Lap | Nao | Sim | Nao |
 | Gear / RPM / Speed | Sim | Sim | Nao |
 | Standings | Sim | Sim | Sim |
 | Relatives | Sim | Sim | Sim |
@@ -134,6 +135,13 @@ Delta, volta atual, volta anterior, melhor volta e setores.
 Tabela de voltas do jogador com setores, melhor volta e volta ideal.
 
 ![Laps Comparison](docs/assets/widgets/laps-comparison.png)
+
+### Phantom Lap
+
+Compara a volta atual com uma volta fantasma gravada, incluindo acelerador,
+freio, velocidade, angulo do volante e marcha.
+
+![Phantom Lap](docs/assets/widgets/phantom-lap.png)
 
 ### Gear / RPM / Speed
 

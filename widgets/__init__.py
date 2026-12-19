@@ -7,6 +7,7 @@ from widgets.ers_widget import ErsWidget
 from widgets.fuel_widget import FuelWidget
 from widgets.gear_rpm_widget import GearRpmWidget
 from widgets.laps_comparison_widget import LapsComparisonWidget
+from widgets.phantom_lap_widget import PhantomLapWidget
 from widgets.relatives_widget import RelativesWidget
 from widgets.race_flag_widget import RaceFlagWidget
 from widgets.standings_widget import StandingsWidget
@@ -25,6 +26,7 @@ __all__ = [
     "FuelWidget",
     "GearRpmWidget",
     "LapsComparisonWidget",
+    "PhantomLapWidget",
     "RelativesWidget",
     "RaceFlagWidget",
     "StandingsWidget",

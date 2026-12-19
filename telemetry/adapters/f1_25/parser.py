@@ -345,6 +345,7 @@ class F1PacketParser:
                     gap_to_ahead=self._car_gaps_to_ahead.get(car_index, 0.0),
                     fastest_lap_time=best_lap,
                     last_lap_time=last_lap,
+                    vehicle_class="F1",
                     tyre_compound=self._car_tyre_compounds.get(
                         car_index,
                         "",

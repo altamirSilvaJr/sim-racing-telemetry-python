@@ -132,6 +132,7 @@ class StandingsWidget(BaseWidget):
             "show_pit_stop": True,
             "leader_rows": 4,
             "player_rows": 2,
+            "other_class_rows": 3,
             "row_height": 40,
         }
         for column in STANDINGS_COLUMNS:
@@ -168,6 +169,10 @@ class StandingsWidget(BaseWidget):
         self._customization["player_rows"] = min(
             10,
             max(0, int(self._customization["player_rows"])),
+        )
+        self._customization["other_class_rows"] = min(
+            20,
+            max(0, int(self._customization["other_class_rows"])),
         )
         self._customization["row_height"] = min(
             80,
@@ -216,13 +221,13 @@ class StandingsWidget(BaseWidget):
         margin = 10.0 * scale
         header_height = 34.0 * scale
         columns_height = 22.0 * scale
-        entries = self._visible_entries()
+        sections = self._visible_sections()
+        show_section_headers = len(sections) > 1
         table_top = margin + header_height + 5.0 * scale
         row_height = self._row_height()
-        row_top = table_top + columns_height
         content_height = min(
             float(self.height()),
-            self._desired_content_height(len(entries)),
+            self._desired_content_height(len(self._visible_entries())),
         )
         self._draw_background(painter, content_height)
 
@@ -236,21 +241,45 @@ class StandingsWidget(BaseWidget):
             ),
         )
 
-        columns = self._column_layout(self.width() - margin * 2)
         table_width = self.width() - margin * 2
-        self._draw_column_headers(
-            painter,
-            QRectF(margin, table_top, table_width, columns_height),
-            columns,
-        )
-        for row_index, entry in enumerate(entries):
-            rect = QRectF(
-                margin,
-                row_top + row_index * row_height,
-                table_width,
-                row_height,
+        y = table_top
+        section_gap = 5.0 * scale
+        section_header_height = 24.0 * scale
+        global_row_index = 0
+        for section_index, (section_name, entries) in enumerate(sections):
+            if section_index > 0:
+                y += section_gap
+            if show_section_headers:
+                self._draw_section_header(
+                    painter,
+                    QRectF(margin, y, table_width, section_header_height),
+                    section_name,
+                    len(entries),
+                )
+                y += section_header_height
+            columns = self._column_layout(table_width, entries)
+            self._draw_column_headers(
+                painter,
+                QRectF(margin, y, table_width, columns_height),
+                columns,
             )
-            self._draw_entry(painter, rect, entry, columns, row_index)
+            y += columns_height
+            for entry in entries:
+                rect = QRectF(
+                    margin,
+                    y,
+                    table_width,
+                    row_height,
+                )
+                self._draw_entry(
+                    painter,
+                    rect,
+                    entry,
+                    columns,
+                    global_row_index,
+                )
+                y += row_height
+                global_row_index += 1
 
     def _draw_background(self, painter: QPainter, height: float) -> None:
         background = QColor(self._customization["background_color"])
@@ -295,10 +324,20 @@ class StandingsWidget(BaseWidget):
         header_height = 34.0 * scale
         columns_height = 22.0 * scale
         table_top = margin + header_height + 5.0 * scale
+        sections = self._visible_sections()
+        section_count = len(sections)
+        if section_count <= 1:
+            row_count = visible_rows
+        else:
+            row_count = sum(len(entries) for _, entries in sections)
+        section_header_count = section_count if section_count > 1 else 0
+        section_gap_count = max(0, section_count - 1)
         return (
             table_top
-            + columns_height
-            + max(0, visible_rows)
+            + columns_height * max(1, section_count)
+            + 24.0 * scale * section_header_count
+            + 5.0 * scale * section_gap_count
+            + max(0, row_count)
             * self._customization["row_height"]
             * scale
             + TABLE_BOTTOM_PADDING
@@ -404,6 +443,30 @@ class StandingsWidget(BaseWidget):
             return f"{self.standings.session_name} | {self.standings.category}"
         return self.standings.category
 
+    def _draw_section_header(
+        self,
+        painter: QPainter,
+        rect: QRectF,
+        title: str,
+        car_count: int,
+    ) -> None:
+        radius = max(3.0, 4.0 * self._ui_scale())
+        background = QColor("#111821")
+        background.setAlpha(225)
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(background)
+        painter.drawRoundedRect(rect, radius, radius)
+        font = QFont(self.font())
+        font.setBold(True)
+        font.setPixelSize(max(9, round(rect.height() * 0.48)))
+        painter.setFont(font)
+        painter.setPen(QColor(self._customization["text_color"]))
+        painter.drawText(
+            rect.adjusted(8 * self._ui_scale(), 0, -8 * self._ui_scale(), 0),
+            Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
+            f"{title}  ({car_count})",
+        )
+
     def _session_progress_text(self) -> str:
         if self.standings.timed_race:
             remaining = self.standings.remaining_seconds
@@ -432,8 +495,12 @@ class StandingsWidget(BaseWidget):
             f"{self.standings.total_laps}"
         )
 
-    def _column_layout(self, width: float) -> list[tuple[str, float, float]]:
-        entries = self._visible_entries()
+    def _column_layout(
+        self,
+        width: float,
+        entries: list[StandingEntry] | None = None,
+    ) -> list[tuple[str, float, float]]:
+        entries = self._visible_entries() if entries is None else entries
         columns_to_show = self._visible_column_names()
 
         columns: list[tuple[str, float, float]] = []
@@ -984,25 +1051,77 @@ class StandingsWidget(BaseWidget):
         return self._team_pixmaps[team_id]
 
     def _visible_entries(self) -> list[StandingEntry]:
+        return [
+            entry
+            for _, entries in self._visible_sections()
+            for entry in entries
+        ]
+
+    def _visible_sections(self) -> list[tuple[str, list[StandingEntry]]]:
         entries = sorted(self.standings.entries, key=lambda entry: entry.position)
         if not entries:
             return []
-        selected = entries[: 1 + self._customization["leader_rows"]]
-        player_index = next(
-            (index for index, entry in enumerate(entries) if entry.is_player),
-            None,
+        grouped: dict[str, list[StandingEntry]] = {}
+        order: list[str] = []
+        for entry in entries:
+            class_name = entry.vehicle_class or self.standings.category
+            if class_name not in grouped:
+                grouped[class_name] = []
+                order.append(class_name)
+            grouped[class_name].append(entry)
+        player_class = next(
+            (
+                entry.vehicle_class or self.standings.category
+                for entry in entries
+                if entry.is_player
+            ),
+            order[0],
         )
-        if player_index is not None:
-            radius = self._customization["player_rows"]
-            selected.extend(
-                entries[
-                    max(0, player_index - radius) : player_index + radius + 1
+        ordered_classes = []
+        if player_class in grouped:
+            ordered_classes.append(player_class)
+        ordered_classes.extend(
+            class_name for class_name in order if class_name != player_class
+        )
+        sections: list[tuple[str, list[StandingEntry]]] = []
+        for class_name in ordered_classes:
+            class_entries = grouped[class_name]
+            if class_name == player_class:
+                selected = class_entries[
+                    : 1 + self._customization["leader_rows"]
                 ]
-            )
-        return sorted(
-            {entry.position: entry for entry in selected}.values(),
-            key=lambda entry: entry.position,
-        )
+                player_index = next(
+                    (
+                        index
+                        for index, entry in enumerate(class_entries)
+                        if entry.is_player
+                    ),
+                    None,
+                )
+                if player_index is not None:
+                    radius = self._customization["player_rows"]
+                    selected = [
+                        *selected,
+                        *class_entries[
+                            max(0, player_index - radius) : player_index
+                            + radius
+                            + 1
+                        ],
+                    ]
+                selected = sorted(
+                    {
+                        (entry.vehicle_class, entry.driver_name, entry.position): entry
+                        for entry in selected
+                    }.values(),
+                    key=lambda entry: entry.position,
+                )
+            else:
+                selected = class_entries[
+                    : self._customization["other_class_rows"]
+                ]
+            if selected:
+                sections.append((class_name, list(selected)))
+        return sections
 
     def serialize(self) -> dict[str, Any]:
         geometry = self.geometry()

@@ -31,6 +31,7 @@ Simulador -> Source/Reader -> Adapter/Parser -> TelemetryData -> Widget
 | Fuel | [fuel.md](fuel.md) |
 | Gear / RPM / Speed | [gear-rpm-speed.md](gear-rpm-speed.md) |
 | Laps Comparison | [laps-comparison.md](laps-comparison.md) |
+| Phantom Lap | [phantom-lap.md](phantom-lap.md) |
 | Race Flag | [race-flag.md](race-flag.md) |
 | Relatives | [relatives.md](relatives.md) |
 | Standings | [standings.md](standings.md) |
@@ -56,4 +57,3 @@ Simulador -> Source/Reader -> Adapter/Parser -> TelemetryData -> Widget
 - Use porcentagem em escala `0..100`.
 - Use `math.nan` quando um dado numerico nao estiver disponivel.
 - Widgets devem continuar renderizando com dados ausentes.
-

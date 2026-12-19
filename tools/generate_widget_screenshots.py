@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+import math
 import sys
 
 from PySide6.QtGui import QFont, QFontDatabase
@@ -21,6 +22,7 @@ from widgets import (
     FuelWidget,
     GearRpmWidget,
     LapsComparisonWidget,
+    PhantomLapWidget,
     RaceFlagWidget,
     RelativesWidget,
     StandingsWidget,
@@ -31,6 +33,7 @@ from widgets import (
     WeatherWidget,
 )
 from widgets.laps_comparison_widget import LapComparisonEntry
+from widgets.phantom_lap_widget import PhantomLapSample
 
 
 OUTPUT_DIR = ROOT / "docs" / "assets" / "widgets"
@@ -50,6 +53,7 @@ def main() -> int:
         ("fuel.png", FuelWidget(), (360, 220)),
         ("timing.png", TimingWidget(), (760, 190)),
         ("laps-comparison.png", LapsComparisonWidget(), (560, 300)),
+        ("phantom-lap.png", PhantomLapWidget(), (680, 280)),
         ("gear-rpm-speed.png", GearRpmWidget(), (560, 190)),
         ("standings.png", StandingsWidget(), (760, 500)),
         ("relatives.png", RelativesWidget(), (420, 360)),
@@ -69,6 +73,9 @@ def main() -> int:
         widget.update_data(telemetry)
         if isinstance(widget, LapsComparisonWidget):
             _populate_laps_comparison(widget)
+            widget.resize(*size)
+        if isinstance(widget, PhantomLapWidget):
+            _populate_phantom_lap(widget)
             widget.resize(*size)
         widget.show()
         app.processEvents()
@@ -99,6 +106,39 @@ def _populate_laps_comparison(widget: LapsComparisonWidget) -> None:
         LapComparisonEntry(16, 25.612, 28.720, 30.305, 84.637),
     ]
     widget._sync_dynamic_height()
+    widget.update()
+
+
+def _populate_phantom_lap(widget: PhantomLapWidget) -> None:
+    reference = []
+    current = []
+    for index in range(90):
+        progress = index / 89
+        throttle = max(0.0, min(1.0, 0.55 + 0.45 * math.sin(progress * math.tau)))
+        brake = max(0.0, min(1.0, 0.65 * math.sin(progress * math.tau * 2.0 - 1.2)))
+        speed = 165 + 130 * math.sin(progress * math.pi)
+        reference.append(
+            PhantomLapSample(
+                progress,
+                throttle,
+                brake,
+                speed,
+                math.sin(progress * math.tau) * 120,
+                max(1, min(6, round(2 + progress * 5))),
+            )
+        )
+        current.append(
+            PhantomLapSample(
+                progress,
+                max(0.0, throttle - 0.08),
+                min(1.0, brake + 0.06),
+                max(0.0, speed - 8.0),
+                math.sin(progress * math.tau + 0.2) * 125,
+                max(1, min(6, round(2 + progress * 5))),
+            )
+        )
+    widget._reference_samples = reference
+    widget._current_samples = current
     widget.update()
 
 

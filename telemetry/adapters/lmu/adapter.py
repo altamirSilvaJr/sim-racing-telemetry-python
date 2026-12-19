@@ -237,12 +237,14 @@ class LmuTelemetryAdapter:
         entries = [
             entry
             for entry in snapshot.scoring_entries
-            if entry.overall_position > 0
+            if entry.overall_position > 0 or entry.is_player
         ]
-        track_length = max(
-            (entry.lap_distance for entry in entries if entry.lap_distance > 0),
-            default=0.0,
-        )
+        track_length = snapshot.track_length
+        if track_length <= 1.0:
+            track_length = max(
+                (entry.lap_distance for entry in entries if entry.lap_distance > 0),
+                default=0.0,
+            )
         return TrackMapData(
             game="lmu",
             track_name=snapshot.track_name,
@@ -252,7 +254,7 @@ class LmuTelemetryAdapter:
             track_length=track_length,
             vehicles=tuple(
                 TrackMapVehicle(
-                    position=entry.overall_position,
+                    position=entry.overall_position if entry.overall_position > 0 else 1,
                     driver_name=entry.driver_name,
                     vehicle_class=entry.vehicle_class,
                     lap_distance=max(0.0, entry.lap_distance),
@@ -324,58 +326,59 @@ class LmuTelemetryAdapter:
             if player_entry is not None
             else (entries[0].vehicle_class if entries else "LMU")
         )
-        class_entries = [
-            entry
-            for entry in entries
-            if entry.vehicle_class == player_class
-        ]
+        category = self._standings_category(entries, player_class)
         session_name = self._session_name(snapshot.session_id)
-        class_entries.sort(key=self._standings_sort_key(session_name))
-        self._update_lap_history(class_entries)
+        sorted_entries = sorted(entries, key=self._standings_sort_key(session_name))
+        self._update_lap_history(sorted_entries)
         fastest_lap = min(
             (
                 entry.best_lap_time
-                for entry in class_entries
+                for entry in sorted_entries
                 if entry.best_lap_time > 0
             ),
             default=0.0,
         )
         standings_entries: list[StandingEntry] = []
         lap_history = self._standings_lap_history(snapshot)
-        for index, entry in enumerate(class_entries):
-            gap_to_ahead, laps_to_ahead = self._gap_to_ahead(
-                entry,
-                class_entries[index - 1] if index > 0 else None,
-            )
-            standings_entries.append(
-                StandingEntry(
-                    position=index + 1,
-                    driver_name=entry.driver_name,
-                    team_id=255,
-                    team_name=entry.vehicle_name,
-                    gap_to_ahead=gap_to_ahead,
-                    fastest_lap_time=entry.best_lap_time,
-                    last_lap_time=entry.last_lap_time,
-                    tyre_compound=entry.tyre_compound,
-                    lap_deltas_to_player=self._lap_deltas_to_player(
-                        entry.driver_name,
-                        player_entry.driver_name if player_entry else "",
-                        lap_history,
-                    ),
-                    laps_to_ahead=laps_to_ahead,
-                    is_player=entry.is_player,
-                    has_session_fastest_lap=(
-                        fastest_lap > 0
-                        and abs(entry.best_lap_time - fastest_lap) < 0.0005
-                    ),
-                    last_lap_is_personal_best=(
-                        entry.last_lap_time > 0
-                        and entry.best_lap_time > 0
-                        and abs(entry.last_lap_time - entry.best_lap_time)
-                        < 0.0005
-                    ),
+        for class_entries in self._standings_class_groups(
+            sorted_entries,
+            player_class,
+        ):
+            for index, entry in enumerate(class_entries):
+                gap_to_ahead, laps_to_ahead = self._gap_to_ahead(
+                    entry,
+                    class_entries[index - 1] if index > 0 else None,
                 )
-            )
+                standings_entries.append(
+                    StandingEntry(
+                        position=index + 1,
+                        driver_name=entry.driver_name,
+                        team_id=255,
+                        team_name=entry.vehicle_name,
+                        gap_to_ahead=gap_to_ahead,
+                        fastest_lap_time=entry.best_lap_time,
+                        last_lap_time=entry.last_lap_time,
+                        vehicle_class=entry.vehicle_class,
+                        tyre_compound=entry.tyre_compound,
+                        lap_deltas_to_player=self._lap_deltas_to_player(
+                            entry.driver_name,
+                            player_entry.driver_name if player_entry else "",
+                            lap_history,
+                        ),
+                        laps_to_ahead=laps_to_ahead,
+                        is_player=entry.is_player,
+                        has_session_fastest_lap=(
+                            fastest_lap > 0
+                            and abs(entry.best_lap_time - fastest_lap) < 0.0005
+                        ),
+                        last_lap_is_personal_best=(
+                            entry.last_lap_time > 0
+                            and entry.best_lap_time > 0
+                            and abs(entry.last_lap_time - entry.best_lap_time)
+                            < 0.0005
+                        ),
+                    )
+                )
 
         timed_race = self._is_timed_race(snapshot)
         current_lap = self._current_standings_lap(
@@ -395,15 +398,15 @@ class LmuTelemetryAdapter:
             if remaining <= 0 and snapshot.session_end > 0:
                 remaining = snapshot.session_end - snapshot.session_elapsed
             remaining_seconds = max(0, round(remaining))
-            leader_lap_time = self._leader_lap_time(class_entries)
+            leader_lap_time = self._leader_lap_time(sorted_entries)
             if leader_lap_time > 0 and remaining_seconds > 0:
                 estimated_laps_remaining = math.ceil(
                     remaining_seconds / leader_lap_time
                 )
         return StandingsData(
             session_name=session_name,
-            category=player_class or "LMU",
-            car_count=len(class_entries),
+            category=category,
+            car_count=len(sorted_entries),
             current_lap=current_lap,
             total_laps=0 if timed_race else max(0, snapshot.session_max_laps),
             elapsed_seconds=max(0, round(snapshot.session_elapsed)),
@@ -413,6 +416,41 @@ class LmuTelemetryAdapter:
             timed_race=timed_race,
             entries=tuple(standings_entries),
         )
+
+    @staticmethod
+    def _standings_class_groups(
+        entries: list[LmuScoringEntrySnapshot],
+        player_class: str,
+    ) -> list[list[LmuScoringEntrySnapshot]]:
+        grouped: dict[str, list[LmuScoringEntrySnapshot]] = {}
+        order: list[str] = []
+        for entry in entries:
+            class_name = entry.vehicle_class or "LMU"
+            if class_name not in grouped:
+                grouped[class_name] = []
+                order.append(class_name)
+            grouped[class_name].append(entry)
+        ordered_classes = []
+        if player_class in grouped:
+            ordered_classes.append(player_class)
+        ordered_classes.extend(
+            class_name for class_name in order if class_name != player_class
+        )
+        return [grouped[class_name] for class_name in ordered_classes]
+
+    @staticmethod
+    def _standings_category(
+        entries: list[LmuScoringEntrySnapshot],
+        player_class: str,
+    ) -> str:
+        classes = {
+            entry.vehicle_class
+            for entry in entries
+            if entry.vehicle_class
+        }
+        if len(classes) > 1:
+            return "MULTICLASS"
+        return player_class or (next(iter(classes), "LMU"))
 
     @staticmethod
     def _standings_sort_key(session_name: str):

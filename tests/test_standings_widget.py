@@ -38,6 +38,44 @@ def make_entries(count: int = 12) -> tuple[StandingEntry, ...]:
     )
 
 
+def make_multiclass_entries() -> tuple[StandingEntry, ...]:
+    return (
+        StandingEntry(1, "GT Leader", 255, "GT3", 0.0, 91.0, 92.0, "GT3"),
+        StandingEntry(
+            2,
+            "GT Player",
+            255,
+            "GT3",
+            1.2,
+            90.5,
+            90.5,
+            "GT3",
+            is_player=True,
+        ),
+        StandingEntry(3, "GT Third", 255, "GT3", 2.4, 93.0, 94.0, "GT3"),
+        StandingEntry(
+            1,
+            "Hyper Leader",
+            255,
+            "Hypercar",
+            0.0,
+            80.0,
+            81.0,
+            "Hypercar",
+        ),
+        StandingEntry(
+            2,
+            "Hyper Second",
+            255,
+            "Hypercar",
+            1.0,
+            81.0,
+            82.0,
+            "Hypercar",
+        ),
+    )
+
+
 def telemetry(standings: StandingsData) -> TelemetryData:
     return TelemetryData(
         timestamp=0.0,
@@ -82,6 +120,39 @@ class StandingsWidgetTest(unittest.TestCase):
         columns = [name for name, _, _ in widget._column_layout(640)]
         self.assertIn("position", columns)
         self.assertIn("team", columns)
+
+    def test_multiclass_entries_are_split_by_class_and_limit_other_classes(
+        self,
+    ) -> None:
+        widget = StandingsWidget()
+        self.addCleanup(widget.close)
+        widget.apply_customization(
+            {
+                "leader_rows": 1,
+                "player_rows": 0,
+                "other_class_rows": 1,
+            }
+        )
+        widget.update_data(
+            telemetry(
+                StandingsData(
+                    category="MULTICLASS",
+                    entries=make_multiclass_entries(),
+                )
+            )
+        )
+
+        sections = widget._visible_sections()
+
+        self.assertEqual([name for name, _ in sections], ["GT3", "Hypercar"])
+        self.assertEqual(
+            [entry.driver_name for entry in sections[0][1]],
+            ["GT Leader", "GT Player"],
+        )
+        self.assertEqual(
+            [entry.driver_name for entry in sections[1][1]],
+            ["Hyper Leader"],
+        )
 
     def test_optional_columns_can_be_hidden_but_required_columns_remain(self) -> None:
         widget = StandingsWidget()

@@ -102,6 +102,7 @@ class LmuSharedMemorySnapshot:
     session_elapsed: float
     session_end: float
     session_max_laps: int
+    track_length: float = 0.0
     raining: float = 0.0
     ambient_temp_c: float = 0.0
     track_temp_c: float = 0.0
@@ -370,6 +371,7 @@ class LmuSharedMemoryReader:
                 session_elapsed=float(scoring.mCurrentET),
                 session_end=float(scoring.mEndET),
                 session_max_laps=int(scoring.mMaxLaps),
+                track_length=float(scoring.mLapDist),
                 raining=float(scoring.mRaining),
                 ambient_temp_c=float(scoring.mAmbientTemp),
                 track_temp_c=float(scoring.mTrackTemp),
@@ -567,7 +569,10 @@ class LmuSharedMemoryReader:
         entries: list[LmuScoringEntrySnapshot] = []
         for vehicle in scoring.vehScoringInfo[:vehicle_count]:
             driver_name = self._decode(vehicle.mDriverName)
-            if not driver_name or int(vehicle.mPlace) <= 0:
+            is_player = bool(vehicle.mIsPlayer)
+            if not driver_name:
+                continue
+            if int(vehicle.mPlace) <= 0 and not is_player:
                 continue
             vehicle_id = int(vehicle.mID)
             telemetry = telemetry_by_id.get(vehicle_id)
@@ -606,7 +611,7 @@ class LmuSharedMemoryReader:
                         if telemetry is not None
                         else ""
                     ),
-                    is_player=bool(vehicle.mIsPlayer),
+                    is_player=is_player,
                 )
             )
         return tuple(entries)

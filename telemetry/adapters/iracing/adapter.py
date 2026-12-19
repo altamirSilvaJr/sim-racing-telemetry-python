@@ -376,6 +376,7 @@ class IRacingTelemetryAdapter:
                     gap_to_ahead=gap,
                     fastest_lap_time=driver.best_lap_time,
                     last_lap_time=driver.last_lap_time,
+                    vehicle_class=driver.category,
                     tyre_compound=driver.tyre_compound,
                     lap_deltas_to_player=self._lap_deltas(
                         driver.car_idx,

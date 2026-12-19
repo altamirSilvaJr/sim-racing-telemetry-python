@@ -116,6 +116,7 @@ def snapshot(**overrides) -> LmuSharedMemorySnapshot:
         "session_elapsed": 530.0,
         "session_end": 3600.0,
         "session_max_laps": 0,
+        "track_length": 5000.0,
         "raining": 0.32,
         "ambient_temp_c": 22.0,
         "track_temp_c": 31.0,
@@ -358,9 +359,9 @@ class LmuAdapterTest(unittest.TestCase):
             (0, 35, 75, 0, 0, 0, 0, 0),
         )
         standings = telemetry.standings
-        self.assertEqual(standings.category, "GT3")
+        self.assertEqual(standings.category, "MULTICLASS")
         self.assertEqual(standings.session_name, "RACE")
-        self.assertEqual(standings.car_count, 3)
+        self.assertEqual(standings.car_count, 4)
         self.assertTrue(standings.timed_race)
         self.assertEqual(standings.current_lap, 5)
         self.assertEqual(standings.elapsed_seconds, 530)
@@ -369,11 +370,20 @@ class LmuAdapterTest(unittest.TestCase):
         self.assertEqual(standings.estimated_laps_remaining, 6)
         self.assertEqual(
             [entry.driver_name for entry in standings.entries],
-            ["Class Rival", "Test Driver", "GT Backmarker"],
+            [
+                "Class Rival",
+                "Test Driver",
+                "GT Backmarker",
+                "Prototype Leader",
+            ],
         )
         self.assertEqual(
             [entry.position for entry in standings.entries],
-            [1, 2, 3],
+            [1, 2, 3, 1],
+        )
+        self.assertEqual(
+            [entry.vehicle_class for entry in standings.entries],
+            ["GT3", "GT3", "GT3", "Hypercars"],
         )
         self.assertTrue(standings.entries[1].is_player)
         self.assertAlmostEqual(standings.entries[1].gap_to_ahead, 2.4)
@@ -381,14 +391,14 @@ class LmuAdapterTest(unittest.TestCase):
         self.assertEqual(standings.entries[0].lap_deltas_to_player[0], 1.5)
         self.assertEqual(standings.entries[1].lap_deltas_to_player[0], 0.0)
         self.assertEqual(standings.entries[2].laps_to_ahead, 1)
-        self.assertTrue(standings.entries[1].has_session_fastest_lap)
+        self.assertTrue(standings.entries[3].has_session_fastest_lap)
         self.assertTrue(standings.entries[1].last_lap_is_personal_best)
         track_map = telemetry.track_map
         self.assertEqual(track_map.track_name, "Fuji")
         self.assertEqual(track_map.session_id, 10)
         self.assertEqual(track_map.lap_number, 3)
         self.assertTrue(track_map.lap_valid)
-        self.assertEqual(track_map.track_length, 4800.0)
+        self.assertEqual(track_map.track_length, 5000.0)
         self.assertEqual(len(track_map.vehicles), 4)
         player_marker = next(
             vehicle for vehicle in track_map.vehicles if vehicle.is_player
@@ -419,6 +429,48 @@ class LmuAdapterTest(unittest.TestCase):
         )
         self.assertEqual(relative_by_name["GT Backmarker"].lap_difference, -1)
         self.assertEqual(relative_by_name["Prototype Leader"].lap_difference, 1)
+
+    def test_track_map_uses_official_track_length_for_solo_sessions(self) -> None:
+        telemetry = LmuTelemetryAdapter().convert(
+            snapshot(
+                track_length=6200.0,
+                scoring_entries=(
+                    scoring_entry(
+                        "Test Driver",
+                        "GT3",
+                        1,
+                        total_laps=1,
+                        lap_distance=1200.0,
+                        is_player=True,
+                    ),
+                ),
+            )
+        )
+
+        self.assertEqual(telemetry.track_map.track_length, 6200.0)
+        self.assertEqual(telemetry.track_map.vehicles[0].lap_distance, 1200.0)
+
+    def test_track_map_keeps_player_without_scored_position(self) -> None:
+        telemetry = LmuTelemetryAdapter().convert(
+            snapshot(
+                track_length=6200.0,
+                scoring_entries=(
+                    scoring_entry(
+                        "Test Driver",
+                        "GT3",
+                        0,
+                        total_laps=1,
+                        lap_distance=2100.0,
+                        is_player=True,
+                    ),
+                ),
+            )
+        )
+
+        self.assertEqual(len(telemetry.track_map.vehicles), 1)
+        self.assertTrue(telemetry.track_map.vehicles[0].is_player)
+        self.assertEqual(telemetry.track_map.vehicles[0].position, 1)
+        self.assertEqual(telemetry.track_map.vehicles[0].lap_distance, 2100.0)
 
     def test_non_race_standings_are_sorted_by_best_lap(self) -> None:
         telemetry = LmuTelemetryAdapter().convert(
@@ -810,7 +862,12 @@ class LmuAdapterTest(unittest.TestCase):
         )
 
         self.assertGreater(primed.fuel_per_lap, 0.0)
-        self.assertEqual(primed.standings.entries[0].lap_deltas_to_player[0], 1.5)
+        primed_rival = next(
+            entry
+            for entry in primed.standings.entries
+            if entry.driver_name == "Class Rival"
+        )
+        self.assertEqual(primed_rival.lap_deltas_to_player[0], 1.5)
 
         restarted = adapter.convert(
             snapshot(
@@ -1112,7 +1169,12 @@ class LmuAdapterTest(unittest.TestCase):
             )
         )
 
-        self.assertEqual(received[0].standings.entries[0].lap_deltas_to_player[0], 2.0)
+        first_rival = next(
+            entry
+            for entry in received[0].standings.entries
+            if entry.driver_name == "Class Rival"
+        )
+        self.assertEqual(first_rival.lap_deltas_to_player[0], 2.0)
         self.assertIsNone(received[1].standings.entries[0].lap_deltas_to_player[0])
         self.assertEqual(timing_client.calls, 2)
 

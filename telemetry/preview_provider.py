@@ -198,6 +198,7 @@ class PreviewProvider(QObject):
                     gap_to_ahead=0.0 if index == 0 else 0.7 + index * 0.13,
                     fastest_lap_time=best,
                     last_lap_time=last,
+                    vehicle_class="F1",
                     tyre_compound=("M", "H", "S", "I", "W")[index % 5],
                     lap_deltas_to_player=(
                         (index - 7) * 0.083,

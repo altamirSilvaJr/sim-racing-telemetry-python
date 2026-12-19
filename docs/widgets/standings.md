@@ -24,7 +24,11 @@ Mostrar a classificacao da sessao com piloto, equipe/carro, pneu, gap, voltas, p
 
 - Em `RACE`, ordenar pela classificacao/posicao da corrida.
 - Em `PRACTICE` e `QUALIFY`, ordenar por melhor volta; pilotos sem volta valida ficam no fim.
-- Em multiclass, mostrar a classe do jogador quando aplicavel.
+- Em multiclass, separar a visualizacao em uma tabela por classe.
+- A classe do jogador usa as regras normais de linhas abaixo do lider e ao
+  redor do jogador.
+- As outras classes mostram apenas os primeiros colocados de cada classe,
+  conforme quantidade configurada pelo usuario.
 - Melhor volta da sessao deve ser destacada em roxo.
 - Ultima volta que tambem e melhor pessoal deve ser destacada em verde.
 - Colunas L-1/L-2/L-3 mostram diferenca entre a volta do piloto e a volta do jogador na mesma volta completada; verde quando o jogador foi mais rapido, vermelho quando foi mais lento.
@@ -37,13 +41,15 @@ Mostrar a classificacao da sessao com piloto, equipe/carro, pneu, gap, voltas, p
 - Colunas visiveis.
 - Numero de linhas.
 - Linhas acima/abaixo do jogador.
+- Numero de primeiros colocados exibidos nas outras classes.
 - Largura de linhas, colunas e tamanho dos itens por coluna.
 
 ## Notas Por Simulador
 
 ### Le Mans Ultimate
 
-- Deve considerar multiclass.
+- Deve incluir carros de todas as classes no standings, mas separados por
+  classe.
 - Pode ter corrida por tempo com estimativa de voltas restantes.
 
 ### iRacing
@@ -58,4 +64,3 @@ Mostrar a classificacao da sessao com piloto, equipe/carro, pneu, gap, voltas, p
 - `telemetry/adapters/f1_25/parser.py`
 - `telemetry/adapters/lmu/adapter.py`
 - `telemetry/adapters/iracing/adapter.py`
-

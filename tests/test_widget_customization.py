@@ -261,6 +261,7 @@ class WidgetCustomizationTest(unittest.TestCase):
             {
                 "leader_rows",
                 "player_rows",
+                "other_class_rows",
                 "row_height",
                 *{
                     f"column_width_{column}"

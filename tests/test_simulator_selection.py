@@ -44,6 +44,9 @@ class SimulatorSelectionTest(unittest.TestCase):
                 window.widget_rows["laps_comparison_preview"].isHidden()
             )
             self.assertFalse(
+                window.widget_rows["phantom_lap_preview"].isHidden()
+            )
+            self.assertFalse(
                 window.widget_rows["standings_preview"].isHidden()
             )
             self.assertFalse(window.widget_rows["relatives_preview"].isHidden())
@@ -86,6 +89,7 @@ class SimulatorSelectionTest(unittest.TestCase):
             self.assertFalse(
                 window.widget_rows["laps_comparison_preview"].isHidden()
             )
+            self.assertTrue(window.widget_rows["phantom_lap_preview"].isHidden())
             self.assertFalse(window.widget_rows["drs_preview"].isHidden())
             self.assertFalse(window.udp_group.isHidden())
             self.assertGreaterEqual(window.height(), window.minimumHeight())
@@ -147,6 +151,7 @@ class SimulatorSelectionTest(unittest.TestCase):
             self.assertFalse(
                 window.widget_rows["laps_comparison_preview"].isHidden()
             )
+            self.assertTrue(window.widget_rows["phantom_lap_preview"].isHidden())
             self.assertFalse(window.widget_rows["standings_preview"].isHidden())
             self.assertFalse(window.widget_rows["relatives_preview"].isHidden())
             self.assertFalse(

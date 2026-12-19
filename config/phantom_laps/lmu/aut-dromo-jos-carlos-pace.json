@@ -1,0 +1,467 @@
+{
+  "game": "lmu",
+  "samples": [
+    {
+      "brake": 0.0,
+      "gear": 6,
+      "progress": 0.015364001859554395,
+      "sample_time": 1.1827343750001091,
+      "speed_kph": 244.0,
+      "steering_angle_degrees": -2.992187887430191,
+      "throttle": 0.0
+    },
+    {
+      "brake": 0.0,
+      "gear": 6,
+      "progress": 0.018546427699339056,
+      "sample_time": 1.3827343749999272,
+      "speed_kph": 242.0,
+      "steering_angle_degrees": -2.425462771207094,
+      "throttle": 0.0
+    },
+    {
+      "brake": 0.0,
+      "gear": 6,
+      "progress": 0.02170421150105941,
+      "sample_time": 1.5827343749997453,
+      "speed_kph": 240.0,
+      "steering_angle_degrees": -1.4432011172175407,
+      "throttle": 0.0
+    },
+    {
+      "brake": 0.0,
+      "gear": 6,
+      "progress": 0.024837779974402275,
+      "sample_time": 1.782734375000473,
+      "speed_kph": 238.0,
+      "steering_angle_degrees": -2.63703390955925,
+      "throttle": 0.0
+    },
+    {
+      "brake": 0.015966860577464104,
+      "gear": 6,
+      "progress": 0.027948052598399897,
+      "sample_time": 1.982734375000291,
+      "speed_kph": 237.0,
+      "steering_angle_degrees": -1.536520030349493,
+      "throttle": 0.0
+    },
+    {
+      "brake": 0.04513247311115265,
+      "gear": 6,
+      "progress": 0.031035113286672696,
+      "sample_time": 2.182734375000109,
+      "speed_kph": 234.0,
+      "steering_angle_degrees": -1.4857270382344723,
+      "throttle": 0.0
+    },
+    {
+      "brake": 0.04697941616177559,
+      "gear": 6,
+      "progress": 0.03409576439466385,
+      "sample_time": 2.3827343749999272,
+      "speed_kph": 232.0,
+      "steering_angle_degrees": -0.9524670895189047,
+      "throttle": 0.0
+    },
+    {
+      "brake": 0.05588401108980179,
+      "gear": 6,
+      "progress": 0.03712569954678932,
+      "sample_time": 2.5827343749997453,
+      "speed_kph": 230.0,
+      "steering_angle_degrees": -0.30059112003073096,
+      "throttle": 0.0
+    },
+    {
+      "brake": 0.06724505126476288,
+      "gear": 6,
+      "progress": 0.04012370110285493,
+      "sample_time": 2.782734375000473,
+      "speed_kph": 227.0,
+      "steering_angle_degrees": -0.18200808204710484,
+      "throttle": 0.0
+    },
+    {
+      "brake": 0.0789131373167038,
+      "gear": 6,
+      "progress": 0.04308887636477112,
+      "sample_time": 2.982734375000291,
+      "speed_kph": 224.0,
+      "steering_angle_degrees": 0.5881698383018374,
+      "throttle": 0.0
+    },
+    {
+      "brake": 0.08351896703243256,
+      "gear": 6,
+      "progress": 0.04601960419280725,
+      "sample_time": 3.182734375000109,
+      "speed_kph": 222.0,
+      "steering_angle_degrees": 0.9947118815034628,
+      "throttle": 0.0
+    },
+    {
+      "brake": 0.3994593918323517,
+      "gear": 6,
+      "progress": 0.048915398959202584,
+      "sample_time": 3.3827343749999272,
+      "speed_kph": 217.0,
+      "steering_angle_degrees": 1.5277733467519283,
+      "throttle": 0.0
+    },
+    {
+      "brake": 0.6890890002250671,
+      "gear": 6,
+      "progress": 0.051767926434592965,
+      "sample_time": 3.5827343749997453,
+      "speed_kph": 207.0,
+      "steering_angle_degrees": 1.9090015813708305,
+      "throttle": 0.0
+    },
+    {
+      "brake": 0.7622448801994324,
+      "gear": 6,
+      "progress": 0.05452157866958333,
+      "sample_time": 3.782734375000473,
+      "speed_kph": 195.0,
+      "steering_angle_degrees": 1.5026413835585117,
+      "throttle": 0.0
+    },
+    {
+      "brake": 0.7616372108459473,
+      "gear": 5,
+      "progress": 0.05712713943309986,
+      "sample_time": 3.982734375000291,
+      "speed_kph": 183.0,
+      "steering_angle_degrees": 1.8670379184186459,
+      "throttle": 0.0
+    },
+    {
+      "brake": 0.7041821479797363,
+      "gear": 5,
+      "progress": 0.05957281796877562,
+      "sample_time": 4.182734375000109,
+      "speed_kph": 171.0,
+      "steering_angle_degrees": 2.83990815281868,
+      "throttle": 0.0
+    },
+    {
+      "brake": 0.6786299347877502,
+      "gear": 4,
+      "progress": 0.0618623778917562,
+      "sample_time": 4.382734374999927,
+      "speed_kph": 160.0,
+      "steering_angle_degrees": 2.0698459446430206,
+      "throttle": 0.0
+    },
+    {
+      "brake": 0.6534322500228882,
+      "gear": 4,
+      "progress": 0.06400474618293724,
+      "sample_time": 4.582734374999745,
+      "speed_kph": 150.0,
+      "steering_angle_degrees": 4.364027492702007,
+      "throttle": 0.0
+    },
+    {
+      "brake": 0.628848671913147,
+      "gear": 3,
+      "progress": 0.06600433991246588,
+      "sample_time": 4.782734375000473,
+      "speed_kph": 139.0,
+      "steering_angle_degrees": 4.152241609990597,
+      "throttle": 0.0
+    },
+    {
+      "brake": 0.5480740070343018,
+      "gear": 3,
+      "progress": 0.06787119300686884,
+      "sample_time": 4.982734375000291,
+      "speed_kph": 130.0,
+      "steering_angle_degrees": 4.431751593947411,
+      "throttle": 0.0
+    },
+    {
+      "brake": 0.5167543888092041,
+      "gear": 3,
+      "progress": 0.06960711228707936,
+      "sample_time": 5.182734375000109,
+      "speed_kph": 122.0,
+      "steering_angle_degrees": 6.141615584492683,
+      "throttle": 0.0
+    },
+    {
+      "brake": 0.5066215991973877,
+      "gear": 2,
+      "progress": 0.07123300831314741,
+      "sample_time": 5.382734374999927,
+      "speed_kph": 114.0,
+      "steering_angle_degrees": 7.470483183860779,
+      "throttle": 0.0
+    },
+    {
+      "brake": 0.44889524579048157,
+      "gear": 2,
+      "progress": 0.07274955953562103,
+      "sample_time": 5.582734374999745,
+      "speed_kph": 106.0,
+      "steering_angle_degrees": 9.01164896786213,
+      "throttle": 0.0
+    },
+    {
+      "brake": 0.30808326601982117,
+      "gear": 2,
+      "progress": 0.07416646422654524,
+      "sample_time": 5.782734375000473,
+      "speed_kph": 99.0,
+      "steering_angle_degrees": 12.355188131332397,
+      "throttle": 0.0
+    },
+    {
+      "brake": 0.16402234137058258,
+      "gear": 2,
+      "progress": 0.07549253510146021,
+      "sample_time": 5.982734375000291,
+      "speed_kph": 95.0,
+      "steering_angle_degrees": 14.971272647380829,
+      "throttle": 0.0
+    },
+    {
+      "brake": 0.0024698141496628523,
+      "gear": 2,
+      "progress": 0.07675305337026238,
+      "sample_time": 6.182734375000109,
+      "speed_kph": 94.0,
+      "steering_angle_degrees": 17.629420906305313,
+      "throttle": 0.0
+    },
+    {
+      "brake": 0.15322045981884003,
+      "gear": 1,
+      "progress": 0.077978292210565,
+      "sample_time": 6.382734374999927,
+      "speed_kph": 92.0,
+      "steering_angle_degrees": 21.879149079322815,
+      "throttle": 0.0
+    },
+    {
+      "brake": 0.23397591710090637,
+      "gear": 1,
+      "progress": 0.07919280439062343,
+      "sample_time": 6.582734374999745,
+      "speed_kph": 88.0,
+      "steering_angle_degrees": 26.094699203968048,
+      "throttle": 0.0
+    },
+    {
+      "brake": 0.04759352654218674,
+      "gear": 1,
+      "progress": 0.08037269416797624,
+      "sample_time": 6.782734375000473,
+      "speed_kph": 85.0,
+      "steering_angle_degrees": 30.7086244225502,
+      "throttle": 0.0
+    },
+    {
+      "brake": 0.0042987703345716,
+      "gear": 1,
+      "progress": 0.08150714204177793,
+      "sample_time": 6.982734375000291,
+      "speed_kph": 85.0,
+      "steering_angle_degrees": 33.8579186797142,
+      "throttle": 0.0
+    },
+    {
+      "brake": 0.0036846601869910955,
+      "gear": 1,
+      "progress": 0.08262667828669155,
+      "sample_time": 7.182734375000109,
+      "speed_kph": 84.0,
+      "steering_angle_degrees": 35.87297111749649,
+      "throttle": 0.0
+    },
+    {
+      "brake": 0.0018423300934955478,
+      "gear": 1,
+      "progress": 0.08375319185987319,
+      "sample_time": 7.382734374999927,
+      "speed_kph": 84.0,
+      "steering_angle_degrees": 36.79569125175476,
+      "throttle": 0.0
+    },
+    {
+      "brake": 0.0042987703345716,
+      "gear": 1,
+      "progress": 0.08491117125531576,
+      "sample_time": 7.582734374999745,
+      "speed_kph": 83.0,
+      "steering_angle_degrees": 36.81275546550751,
+      "throttle": 0.0
+    },
+    {
+      "brake": 0.007363108452409506,
+      "gear": 1,
+      "progress": 0.08613712425409004,
+      "sample_time": 7.782734375000473,
+      "speed_kph": 83.0,
+      "steering_angle_degrees": 36.931191086769104,
+      "throttle": 0.0
+    },
+    {
+      "brake": 0.0085975406691432,
+      "gear": 1,
+      "progress": 0.08740783356428267,
+      "sample_time": 7.982734375000291,
+      "speed_kph": 82.0,
+      "steering_angle_degrees": 39.546666741371155,
+      "throttle": 0.0
+    },
+    {
+      "brake": 0.01043987087905407,
+      "gear": 1,
+      "progress": 0.08866131737213907,
+      "sample_time": 8.18273437500011,
+      "speed_kph": 82.0,
+      "steering_angle_degrees": 45.421632528305054,
+      "throttle": 0.0
+    },
+    {
+      "brake": 0.01043987087905407,
+      "gear": 1,
+      "progress": 0.08989559031710807,
+      "sample_time": 8.382734374999927,
+      "speed_kph": 81.0,
+      "steering_angle_degrees": 54.793195724487305,
+      "throttle": 0.0
+    },
+    {
+      "brake": 0.009825760498642921,
+      "gear": 1,
+      "progress": 0.09112696377868218,
+      "sample_time": 8.582734374999745,
+      "speed_kph": 81.0,
+      "steering_angle_degrees": 60.70267617702484,
+      "throttle": 0.0
+    },
+    {
+      "brake": 0.009825760498642921,
+      "gear": 1,
+      "progress": 0.09234131170229212,
+      "sample_time": 8.782734375000473,
+      "speed_kph": 80.0,
+      "steering_angle_degrees": 60.00855267047882,
+      "throttle": 0.0
+    },
+    {
+      "brake": 0.011668090708553791,
+      "gear": 1,
+      "progress": 0.09352865729408898,
+      "sample_time": 8.982734375000291,
+      "speed_kph": 80.0,
+      "steering_angle_degrees": 59.04368698596954,
+      "throttle": 0.0
+    },
+    {
+      "brake": 0.009825760498642921,
+      "gear": 1,
+      "progress": 0.09470208393727335,
+      "sample_time": 9.18273437500011,
+      "speed_kph": 79.0,
+      "steering_angle_degrees": 52.66996443271637,
+      "throttle": 0.08420897275209427
+    },
+    {
+      "brake": 0.012896310538053513,
+      "gear": 1,
+      "progress": 0.0958614345169815,
+      "sample_time": 9.382734374999927,
+      "speed_kph": 80.0,
+      "steering_angle_degrees": 35.696420073509216,
+      "throttle": 0.1896955370903015
+    },
+    {
+      "brake": 0.014738640747964382,
+      "gear": 1,
+      "progress": 0.09700120287139698,
+      "sample_time": 9.582734374999745,
+      "speed_kph": 82.0,
+      "steering_angle_degrees": 16.97883501648903,
+      "throttle": 0.2663339078426361
+    },
+    {
+      "brake": 0.014124530367553234,
+      "gear": 1,
+      "progress": 0.09812213886691502,
+      "sample_time": 9.782734375000473,
+      "speed_kph": 84.0,
+      "steering_angle_degrees": 5.583670176565647,
+      "throttle": 0.42087239027023315
+    },
+    {
+      "brake": 0.020876115188002586,
+      "gear": 1,
+      "progress": 0.09924695988451886,
+      "sample_time": 9.982734375000291,
+      "speed_kph": 87.0,
+      "steering_angle_degrees": -1.9339352287352085,
+      "throttle": 0.5527799725532532
+    },
+    {
+      "brake": 0.029477281495928764,
+      "gear": 1,
+      "progress": 0.10039855470322488,
+      "sample_time": 10.18273437500011,
+      "speed_kph": 90.0,
+      "steering_angle_degrees": -6.192474961280823,
+      "throttle": 0.6717833876609802
+    },
+    {
+      "brake": 0.05956867337226868,
+      "gear": 1,
+      "progress": 0.10157603776652822,
+      "sample_time": 10.382734374999927,
+      "speed_kph": 94.0,
+      "steering_angle_degrees": -7.50449426472187,
+      "throttle": 0.5367375016212463
+    },
+    {
+      "brake": 0.21094679832458496,
+      "gear": 1,
+      "progress": 0.10277098914604815,
+      "sample_time": 10.582734374999745,
+      "speed_kph": 93.0,
+      "steering_angle_degrees": -8.105841502547264,
+      "throttle": 0.0
+    },
+    {
+      "brake": 0.38871243596076965,
+      "gear": 1,
+      "progress": 0.10395602086439684,
+      "sample_time": 10.782734375000473,
+      "speed_kph": 89.0,
+      "steering_angle_degrees": -8.114273697137833,
+      "throttle": 0.0
+    },
+    {
+      "brake": 0.5216672420501709,
+      "gear": 1,
+      "progress": 0.10508474118725589,
+      "sample_time": 10.982734375000291,
+      "speed_kph": 82.0,
+      "steering_angle_degrees": -12.47816875576973,
+      "throttle": 0.0
+    },
+    {
+      "brake": 0.5668163299560547,
+      "gear": 1,
+      "progress": 0.11158325476637934,
+      "sample_time": 13.582734374999745,
+      "speed_kph": 0.0,
+      "steering_angle_degrees": -1.5703819133341312,
+      "throttle": 0.0
+    }
+  ],
+  "track_length": 4273.22216796875,
+  "track_name": "Aut\u00f3dromo Jos\u00e9 Carlos Pace",
+  "version": 1
+}

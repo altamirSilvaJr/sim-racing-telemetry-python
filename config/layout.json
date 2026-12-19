@@ -7,9 +7,9 @@
   "widgets": [
     {
       "widget_id": "brake_throttle_widget",
-      "x": 1385,
-      "y": 1158,
-      "width": 676,
+      "x": 1267,
+      "y": 1163,
+      "width": 854,
       "height": 227,
       "visible": true,
       "locked": false,
@@ -49,8 +49,8 @@
     },
     {
       "widget_id": "fuel_widget",
-      "x": 926,
-      "y": 1172,
+      "x": 800,
+      "y": 1163,
       "width": 445,
       "height": 208,
       "visible": true,
@@ -82,11 +82,11 @@
     },
     {
       "widget_id": "laps_comparison_widget",
-      "x": 9,
-      "y": 432,
+      "x": 36,
+      "y": 572,
       "width": 520,
       "height": 78,
-      "visible": true,
+      "visible": false,
       "locked": false,
       "customization": {
         "background_color": "#161b22",
@@ -95,6 +95,31 @@
         "show_border": true,
         "best_value_color": "#c05cff",
         "visible_laps": 5
+      }
+    },
+    {
+      "widget_id": "phantom_lap_widget",
+      "x": 1381,
+      "y": 825,
+      "width": 735,
+      "height": 317,
+      "visible": false,
+      "locked": false,
+      "customization": {
+        "background_color": "#161b22",
+        "background_opacity": 51,
+        "text_color": "#f0f6fc",
+        "show_border": false,
+        "reference_throttle_color": "#20d98b",
+        "current_throttle_color": "#20d98b",
+        "reference_brake_color": "#f85149",
+        "current_brake_color": "#f85149",
+        "reference_speed_color": "#2dd4ff",
+        "current_speed_color": "#58a6ff",
+        "gear_color": "#f0f6fc",
+        "cursor_color": "#c9d1d9",
+        "auto_save_reference": true,
+        "lap_graph_width": 715
       }
     },
     {
@@ -117,10 +142,10 @@
     },
     {
       "widget_id": "standings_widget",
-      "x": 2071,
-      "y": 15,
-      "width": 799,
-      "height": 385,
+      "x": 2140,
+      "y": 5,
+      "width": 785,
+      "height": 381,
       "visible": true,
       "locked": false,
       "customization": {
@@ -139,6 +164,7 @@
         "show_pit_stop": true,
         "leader_rows": 2,
         "player_rows": 2,
+        "other_class_rows": 3,
         "row_height": 40,
         "column_width_position": 0,
         "item_scale_position": 100,
@@ -168,7 +194,7 @@
     },
     {
       "widget_id": "relatives_widget",
-      "x": 2076,
+      "x": 2129,
       "y": 1145,
       "width": 260,
       "height": 260,
@@ -204,8 +230,8 @@
     },
     {
       "widget_id": "tyres_damage_widget",
-      "x": 2409,
-      "y": 1163,
+      "x": 2401,
+      "y": 1185,
       "width": 220,
       "height": 185,
       "visible": true,
@@ -224,7 +250,7 @@
       "y": 332,
       "width": 459,
       "height": 459,
-      "visible": true,
+      "visible": false,
       "locked": false,
       "customization": {
         "background_color": "#161b22",
@@ -240,16 +266,16 @@
         "marker_size": 23,
         "show_track_name": false,
         "keep_updating_map": false,
-        "update_map_only_with_faster_lap": true
+        "update_map_only_with_faster_lap": false
       }
     },
     {
       "widget_id": "weather_widget",
-      "x": 3097,
-      "y": 827,
+      "x": 3086,
+      "y": 659,
       "width": 300,
       "height": 190,
-      "visible": true,
+      "visible": false,
       "locked": false,
       "customization": {
         "background_color": "#161b22",
@@ -277,8 +303,8 @@
     },
     {
       "widget_id": "system_clock_widget",
-      "x": 4,
-      "y": 1312,
+      "x": 0,
+      "y": 1338,
       "width": 240,
       "height": 72,
       "visible": true,
@@ -332,9 +358,9 @@
       "widgets": [
         {
           "widget_id": "brake_throttle_widget",
-          "x": 1385,
-          "y": 1158,
-          "width": 676,
+          "x": 1267,
+          "y": 1163,
+          "width": 854,
           "height": 227,
           "visible": true,
           "locked": false,
@@ -374,8 +400,8 @@
         },
         {
           "widget_id": "fuel_widget",
-          "x": 926,
-          "y": 1172,
+          "x": 800,
+          "y": 1163,
           "width": 445,
           "height": 208,
           "visible": true,
@@ -407,11 +433,11 @@
         },
         {
           "widget_id": "laps_comparison_widget",
-          "x": 9,
-          "y": 432,
+          "x": 36,
+          "y": 572,
           "width": 520,
           "height": 78,
-          "visible": true,
+          "visible": false,
           "locked": false,
           "customization": {
             "background_color": "#161b22",
@@ -420,6 +446,31 @@
             "show_border": true,
             "best_value_color": "#c05cff",
             "visible_laps": 5
+          }
+        },
+        {
+          "widget_id": "phantom_lap_widget",
+          "x": 1381,
+          "y": 825,
+          "width": 735,
+          "height": 317,
+          "visible": false,
+          "locked": false,
+          "customization": {
+            "background_color": "#161b22",
+            "background_opacity": 51,
+            "text_color": "#f0f6fc",
+            "show_border": false,
+            "reference_throttle_color": "#20d98b",
+            "current_throttle_color": "#20d98b",
+            "reference_brake_color": "#f85149",
+            "current_brake_color": "#f85149",
+            "reference_speed_color": "#2dd4ff",
+            "current_speed_color": "#58a6ff",
+            "gear_color": "#f0f6fc",
+            "cursor_color": "#c9d1d9",
+            "auto_save_reference": true,
+            "lap_graph_width": 715
           }
         },
         {
@@ -442,10 +493,10 @@
         },
         {
           "widget_id": "standings_widget",
-          "x": 2071,
-          "y": 15,
-          "width": 799,
-          "height": 385,
+          "x": 2140,
+          "y": 5,
+          "width": 785,
+          "height": 381,
           "visible": true,
           "locked": false,
           "customization": {
@@ -464,6 +515,7 @@
             "show_pit_stop": true,
             "leader_rows": 2,
             "player_rows": 2,
+            "other_class_rows": 3,
             "row_height": 40,
             "column_width_position": 0,
             "item_scale_position": 100,
@@ -493,7 +545,7 @@
         },
         {
           "widget_id": "relatives_widget",
-          "x": 2076,
+          "x": 2129,
           "y": 1145,
           "width": 260,
           "height": 260,
@@ -529,8 +581,8 @@
         },
         {
           "widget_id": "tyres_damage_widget",
-          "x": 2409,
-          "y": 1163,
+          "x": 2401,
+          "y": 1185,
           "width": 220,
           "height": 185,
           "visible": true,
@@ -549,7 +601,7 @@
           "y": 332,
           "width": 459,
           "height": 459,
-          "visible": true,
+          "visible": false,
           "locked": false,
           "customization": {
             "background_color": "#161b22",
@@ -565,16 +617,16 @@
             "marker_size": 23,
             "show_track_name": false,
             "keep_updating_map": false,
-            "update_map_only_with_faster_lap": true
+            "update_map_only_with_faster_lap": false
           }
         },
         {
           "widget_id": "weather_widget",
-          "x": 3097,
-          "y": 827,
+          "x": 3086,
+          "y": 659,
           "width": 300,
           "height": 190,
-          "visible": true,
+          "visible": false,
           "locked": false,
           "customization": {
             "background_color": "#161b22",
@@ -602,8 +654,8 @@
         },
         {
           "widget_id": "system_clock_widget",
-          "x": 4,
-          "y": 1312,
+          "x": 0,
+          "y": 1338,
           "width": 240,
           "height": 72,
           "visible": true,
@@ -656,10 +708,10 @@
       "widgets": [
         {
           "widget_id": "brake_throttle_widget",
-          "x": 1327,
-          "y": 931,
-          "width": 570,
-          "height": 192,
+          "x": 1283,
+          "y": 1128,
+          "width": 849,
+          "height": 243,
           "visible": true,
           "locked": false,
           "customization": {
@@ -669,28 +721,36 @@
             "show_border": false,
             "throttle_line_color": "#2ea043",
             "brake_line_color": "#f85149",
-            "line_width": 1,
+            "line_width": 3,
             "show_title": true,
             "show_graph": true,
             "show_throttle": true,
             "show_brake": true,
             "show_gear": true,
+            "show_rpm_leds": true,
             "show_steering": true,
             "show_speed": true,
-            "graph_width": 250,
+            "graph_width": 246,
             "throttle_width": 50,
-            "throttle_bar_width": 25,
+            "throttle_bar_width": 35,
             "brake_width": 50,
-            "brake_bar_width": 25,
-            "gear_size": 88,
+            "brake_bar_width": 35,
+            "gear_size": 89,
+            "rpm_led_size": 23,
+            "rpm_led_spacing": 23,
+            "rpm_led_height": 39,
+            "rpm_led_margin": 13,
             "steering_size": 88,
             "speed_width": 126,
-            "speed_font_size": 26
+            "speed_font_size": 26,
+            "rpm_low_color": "#20d98b",
+            "rpm_mid_color": "#f2c94c",
+            "rpm_high_color": "#ff4d57"
           }
         },
         {
           "widget_id": "fuel_widget",
-          "x": 675,
+          "x": 679,
           "y": 1134,
           "width": 483,
           "height": 225,
@@ -739,12 +799,37 @@
           }
         },
         {
+          "widget_id": "phantom_lap_widget",
+          "x": 1400,
+          "y": 405,
+          "width": 640,
+          "height": 260,
+          "visible": true,
+          "locked": false,
+          "customization": {
+            "background_color": "#161b22",
+            "background_opacity": 100,
+            "text_color": "#f0f6fc",
+            "show_border": true,
+            "reference_throttle_color": "#20d98b",
+            "current_throttle_color": "#20d98b",
+            "reference_brake_color": "#f85149",
+            "current_brake_color": "#f85149",
+            "reference_speed_color": "#2dd4ff",
+            "current_speed_color": "#58a6ff",
+            "gear_color": "#f0f6fc",
+            "cursor_color": "#c9d1d9",
+            "auto_save_reference": true,
+            "lap_graph_width": 620
+          }
+        },
+        {
           "widget_id": "gear_rpm_widget",
           "x": 1286,
           "y": 1129,
           "width": 690,
           "height": 241,
-          "visible": true,
+          "visible": false,
           "locked": false,
           "customization": {
             "background_color": "#161b22",
@@ -760,8 +845,8 @@
           "widget_id": "standings_widget",
           "x": 0,
           "y": 5,
-          "width": 584,
-          "height": 76,
+          "width": 567,
+          "height": 74,
           "visible": true,
           "locked": false,
           "customization": {
@@ -809,8 +894,8 @@
         },
         {
           "widget_id": "relatives_widget",
-          "x": 1983,
-          "y": 1138,
+          "x": 2146,
+          "y": 1139,
           "width": 234,
           "height": 234,
           "visible": true,
@@ -933,8 +1018,8 @@
         },
         {
           "widget_id": "ers_widget",
-          "x": 1163,
-          "y": 1129,
+          "x": 1165,
+          "y": 1131,
           "width": 120,
           "height": 240,
           "visible": true,
@@ -974,9 +1059,9 @@
           "widget_id": "brake_throttle_widget",
           "x": 1400,
           "y": 1158,
-          "width": 681,
+          "width": 860,
           "height": 192,
-          "visible": true,
+          "visible": false,
           "locked": false,
           "customization": {
             "background_color": "#161b22",
@@ -1014,8 +1099,8 @@
         },
         {
           "widget_id": "fuel_widget",
-          "x": 1096,
-          "y": 1191,
+          "x": 1222,
+          "y": 1275,
           "width": 300,
           "height": 140,
           "visible": true,
@@ -1050,8 +1135,8 @@
           "x": 34,
           "y": 484,
           "width": 520,
-          "height": 78,
-          "visible": true,
+          "height": 248,
+          "visible": false,
           "locked": false,
           "customization": {
             "background_color": "#161b22",
@@ -1060,6 +1145,31 @@
             "show_border": true,
             "best_value_color": "#c05cff",
             "visible_laps": 5
+          }
+        },
+        {
+          "widget_id": "phantom_lap_widget",
+          "x": 1400,
+          "y": 405,
+          "width": 640,
+          "height": 260,
+          "visible": true,
+          "locked": false,
+          "customization": {
+            "background_color": "#161b22",
+            "background_opacity": 100,
+            "text_color": "#f0f6fc",
+            "show_border": true,
+            "reference_throttle_color": "#20d98b",
+            "current_throttle_color": "#20d98b",
+            "reference_brake_color": "#f85149",
+            "current_brake_color": "#f85149",
+            "reference_speed_color": "#2dd4ff",
+            "current_speed_color": "#58a6ff",
+            "gear_color": "#f0f6fc",
+            "cursor_color": "#c9d1d9",
+            "auto_save_reference": true,
+            "lap_graph_width": 620
           }
         },
         {
@@ -1082,10 +1192,10 @@
         },
         {
           "widget_id": "standings_widget",
-          "x": 7,
-          "y": 9,
-          "width": 631,
-          "height": 462,
+          "x": 6,
+          "y": 11,
+          "width": 626,
+          "height": 381,
           "visible": true,
           "locked": false,
           "customization": {
@@ -1104,6 +1214,7 @@
             "show_pit_stop": true,
             "leader_rows": 4,
             "player_rows": 2,
+            "other_class_rows": 3,
             "row_height": 40,
             "column_width_position": 32,
             "item_scale_position": 100,
@@ -1133,8 +1244,8 @@
         },
         {
           "widget_id": "relatives_widget",
-          "x": 2104,
-          "y": 1159,
+          "x": 2028,
+          "y": 1147,
           "width": 260,
           "height": 260,
           "visible": true,
@@ -1173,7 +1284,7 @@
           "y": 1207,
           "width": 246,
           "height": 207,
-          "visible": true,
+          "visible": false,
           "locked": false,
           "customization": {
             "background_color": "#161b22",
@@ -1189,7 +1300,7 @@
           "y": 0,
           "width": 636,
           "height": 636,
-          "visible": true,
+          "visible": false,
           "locked": false,
           "customization": {
             "background_color": "#161b22",
@@ -1204,7 +1315,7 @@
             "lap_behind_color": "#3b82f6",
             "marker_size": 24,
             "show_track_name": false,
-            "keep_updating_map": true,
+            "keep_updating_map": false,
             "update_map_only_with_faster_lap": true
           }
         },
@@ -1214,7 +1325,7 @@
           "y": 619,
           "width": 300,
           "height": 190,
-          "visible": true,
+          "visible": false,
           "locked": false,
           "customization": {
             "background_color": "#161b22",
